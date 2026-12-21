@@ -1,0 +1,4 @@
+docs/du-lieu-thu.js
+__pycache__/
+*.sql.out
+du_lieu*.sql

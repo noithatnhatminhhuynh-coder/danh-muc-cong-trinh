@@ -1,0 +1,202 @@
+﻿# =====================================================================
+# APP THU MUC - chay ngam tren may nha / may xuong (bieu tuong canh dong ho)
+# Nhan lenh tu app web: tao / chuyen / doi ten / bo sung thu muc ho so
+# trong thu muc goc OneDrive cua may nay, roi bao ket qua.
+# Cai dat: chay CaiDat.cmd (1 lan moi may).
+# =====================================================================
+$PhienBan = '1.0'
+$ErrorActionPreference = 'Stop'
+$KiemThu = [bool]$env:NM_KIEM_THU   # chi dung khi kiem thu tu dong
+if (-not $KiemThu) { Add-Type -AssemblyName System.Windows.Forms, System.Drawing, System.Security }
+
+$ThuMucApp = if ($KiemThu) { $env:NM_KIEM_THU } else { Join-Path $env:APPDATA 'NhatMinhThuMuc' }
+$FileCauHinh = Join-Path $ThuMucApp 'cauhinh.json'
+$FileNhatKy = Join-Path $ThuMucApp 'nhatky.txt'
+
+function GhiNhatKy([string]$s) {
+    try {
+        $dong = (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + '  ' + $s
+        Add-Content -LiteralPath $FileNhatKy -Value $dong -Encoding UTF8
+        if ((Get-Item -LiteralPath $FileNhatKy).Length -gt 2MB) {
+            Move-Item -LiteralPath $FileNhatKy ($FileNhatKy + '.cu') -Force
+        }
+    } catch {}
+}
+
+# ---- chi 1 ban chay tren 1 may ----
+$mutex = New-Object System.Threading.Mutex($false, 'Global\NhatMinhAppThuMuc')
+if (-not $KiemThu -and -not $mutex.WaitOne(0)) { exit }
+
+$CH = Get-Content -LiteralPath $FileCauHinh -Raw -Encoding UTF8 | ConvertFrom-Json
+$MatKhau = if ($KiemThu) { $CH.MatKhauMaHoa } else { [Text.Encoding]::UTF8.GetString(
+    [Security.Cryptography.ProtectedData]::Unprotect([Convert]::FromBase64String($CH.MatKhauMaHoa), $null, 'CurrentUser')) }
+$Goc = $CH.ThuMucGoc.TrimEnd('\')
+$TenMay = if ($env:COMPUTERNAME) { $env:COMPUTERNAME } else { [Environment]::MachineName }
+
+# ---------------- Goi Supabase ----------------
+$script:Token = $null; $script:Refresh = $null; $script:HetHan = [datetime]::MinValue
+
+function GoiApi([string]$method, [string]$duong, $than, [switch]$KhongToken) {
+    $h = @{ apikey = $CH.SupabaseKey }
+    if (-not $KhongToken) { $h.Authorization = 'Bearer ' + $script:Token }
+    $tham = @{ Method = $method; Uri = ($CH.SupabaseUrl.TrimEnd('/') + $duong); Headers = $h; TimeoutSec = 30 }
+    if ($null -ne $than) {
+        $tham.Body = [Text.Encoding]::UTF8.GetBytes(($than | ConvertTo-Json -Depth 5 -Compress))
+        $tham.ContentType = 'application/json; charset=utf-8'
+    }
+    Invoke-RestMethod @tham
+}
+
+function DangNhap {
+    if ($script:Token -and (Get-Date) -lt $script:HetHan) { return }
+    $kq = $null
+    if ($script:Refresh) {
+        try { $kq = GoiApi POST '/auth/v1/token?grant_type=refresh_token' @{ refresh_token = $script:Refresh } -KhongToken } catch { $kq = $null }
+    }
+    if (-not $kq) { $kq = GoiApi POST '/auth/v1/token?grant_type=password' @{ email = $CH.Email; password = $MatKhau } -KhongToken }
+    $script:Token = $kq.access_token
+    $script:Refresh = $kq.refresh_token
+    $script:HetHan = (Get-Date).AddSeconds([int]$kq.expires_in - 120)
+}
+
+function Rpc([string]$ten, $than) { DangNhap; GoiApi POST ('/rest/v1/rpc/' + $ten) $than }
+
+# ---------------- Xu ly thu muc ----------------
+function DuongDanThat([string]$tuongDoi) {
+    if ([string]::IsNullOrWhiteSpace($tuongDoi)) { throw 'Đường dẫn trống' }
+    if ($tuongDoi -match '(^|\\)\.\.(\\|$)' -or $tuongDoi -match '^[\\/]' -or $tuongDoi -match ':') {
+        throw ('Đường dẫn không hợp lệ: ' + $tuongDoi)
+    }
+    Join-Path $Goc $tuongDoi.Replace('\', [IO.Path]::DirectorySeparatorChar)
+}
+
+function TaoFileTinhGia([string]$thuMuc, [string]$ma) {
+    $tg = Get-ChildItem -LiteralPath $thuMuc -Directory | Where-Object { $_.Name -like '*TINH GIA*' } | Select-Object -First 1
+    if (-not $tg) { return }
+    if (Get-ChildItem -LiteralPath $tg.FullName -File -Filter ($ma + '_TG_*') -ErrorAction SilentlyContinue) { return }
+    $dich = Join-Path $tg.FullName ($ma + '_TG_Tinh-gia_v01_' + (Get-Date -Format 'yyMMdd') + '.xlsx')
+    $mau = Join-Path $Goc ($CH.ThuMucMau + '\MAU TINH GIA.xlsx')
+    if (Test-Path -LiteralPath $mau) { Copy-Item -LiteralPath $mau $dich; return }
+    # Khong co mau: tao file trang bang Excel (neu may co Excel)
+    try {
+        $xl = New-Object -ComObject Excel.Application
+        $xl.DisplayAlerts = $false
+        $wb = $xl.Workbooks.Add()
+        $wb.Worksheets.Item(1).Name = 'TINH GIA'
+        $wb.SaveAs($dich, 51)
+        $wb.Close($false); $xl.Quit()
+        [void][Runtime.InteropServices.Marshal]::ReleaseComObject($xl)
+    } catch { GhiNhatKy ('Không tạo được file tính giá: ' + $_.Exception.Message) }
+}
+
+function TaoThuMucCon([string]$thuMuc, $ds) {
+    foreach ($con in @($ds)) {
+        if ($con) { [void][IO.Directory]::CreateDirectory((Join-Path $thuMuc $con)) }
+    }
+}
+
+function DiChuyen([string]$tu, [string]$den) {
+    if (Test-Path -LiteralPath $tu) {
+        if (Test-Path -LiteralPath $den) { throw ('Đã có sẵn thư mục cùng tên ở nơi đến: ' + $den) }
+        [void][IO.Directory]::CreateDirectory((Split-Path $den -Parent))
+        try { [IO.Directory]::Move($tu, $den) }
+        catch {
+            throw ('Không chuyển được thư mục, dữ liệu giữ nguyên. Thường do có file đang mở (Excel, SketchUp, PDF...) hoặc OneDrive đang đồng bộ. Đóng file rồi bấm Thử lại. (' + $_.Exception.InnerException.Message + $_.Exception.Message + ')')
+        }
+    } elseif (-not (Test-Path -LiteralPath $den)) {
+        throw ('Không tìm thấy thư mục cũ: ' + $tu + '. Có thể bấm "Vẫn đổi, bỏ qua thư mục".')
+    }
+    # tu khong con, den da co: may khac da lam roi -> coi nhu xong
+}
+
+function LamViec($v) {
+    $den = DuongDanThat $v.den
+    switch ($v.loai) {
+        'tao' {
+            [void][IO.Directory]::CreateDirectory($den)
+            TaoThuMucCon $den $v.thu_muc_con
+            TaoFileTinhGia $den $v.ma
+        }
+        'bo_sung' {
+            [void][IO.Directory]::CreateDirectory($den)
+            TaoThuMucCon $den $v.thu_muc_con
+            TaoFileTinhGia $den $v.ma
+        }
+        'chuyen'  { DiChuyen (DuongDanThat $v.tu) $den }
+        'doi_ten' { DiChuyen (DuongDanThat $v.tu) $den }
+        default   { throw ('Loại việc lạ: ' + $v.loai) }
+    }
+}
+
+# ---------------- Vong lap ----------------
+$script:LanSong = [datetime]::MinValue
+$script:Loi = $null
+$script:DangChay = $false
+
+function MotLuot {
+    if ($script:DangChay) { return }
+    $script:DangChay = $true
+    try {
+        if (((Get-Date) - $script:LanSong).TotalSeconds -ge 60) {
+            Rpc 'bao_song' @{ p_may = $TenMay; p_phien_ban = $PhienBan } | Out-Null
+            $script:LanSong = Get-Date
+        }
+        for ($i = 0; $i -lt 20; $i++) {
+            $ds = @(Rpc 'nhan_viec' @{ p_may = $TenMay })
+            if ($ds.Count -eq 0 -or -not $ds[0].id) { break }
+            $v = $ds[0]
+            try {
+                LamViec $v
+                Rpc 'bao_xong' @{ p_id = $v.id } | Out-Null
+                GhiNhatKy ('XONG  #' + $v.id + ' ' + $v.loai + ' ' + $v.ma + ' -> ' + $v.den)
+                $Bieu.ShowBalloonTip(3000, 'Thư mục hồ sơ', ($v.ma + ': đã ' + @{tao='tạo';chuyen='chuyển';doi_ten='đổi tên';bo_sung='bổ sung'}[$v.loai] + ' thư mục'), 'Info')
+            } catch {
+                $m = $_.Exception.Message
+                Rpc 'bao_xong' @{ p_id = $v.id; p_loi = $m } | Out-Null
+                GhiNhatKy ('LOI   #' + $v.id + ' ' + $v.loai + ' ' + $v.ma + ': ' + $m)
+                $Bieu.ShowBalloonTip(5000, 'Thư mục hồ sơ: lỗi', ($v.ma + ': ' + $m), 'Warning')
+            }
+        }
+        $script:Loi = $null
+        $Bieu.Text = 'App thư mục: đang chạy (' + $TenMay + ')'
+    } catch {
+        if ($script:Loi -ne $_.Exception.Message) { GhiNhatKy ('Mất kết nối: ' + $_.Exception.Message) }
+        $script:Loi = $_.Exception.Message
+        $script:Token = $null
+        $Bieu.Text = 'App thư mục: mất kết nối, đang thử lại'
+    } finally { $script:DangChay = $false }
+}
+
+if ($KiemThu) {
+    $script:Bieu = [pscustomobject]@{ Text = '' } | Add-Member -MemberType ScriptMethod -Name ShowBalloonTip -Value { param($a, $b, $c, $d) Write-Host "[thong bao] $b | $c" } -PassThru
+    MotLuot; MotLuot
+    return
+}
+
+# ---------------- Bieu tuong khay he thong ----------------
+function ChayKhay {
+    $script:Bieu = New-Object System.Windows.Forms.NotifyIcon
+    $Bieu.Icon = [System.Drawing.SystemIcons]::Shield
+    $Bieu.Text = 'App thư mục: đang khởi động'
+    $Bieu.Visible = $true
+    $menu = New-Object System.Windows.Forms.ContextMenuStrip
+    [void]$menu.Items.Add('Mở thư mục gốc', $null, { Start-Process explorer.exe $Goc })
+    [void]$menu.Items.Add('Mở app web', $null, { if ($CH.DiaChiWeb) { Start-Process $CH.DiaChiWeb } })
+    [void]$menu.Items.Add('Xem nhật ký', $null, { Start-Process notepad.exe $FileNhatKy })
+    [void]$menu.Items.Add('Kiểm tra ngay', $null, { MotLuot })
+    [void]$menu.Items.Add('-')
+    [void]$menu.Items.Add('Thoát', $null, { $Bieu.Visible = $false; [System.Windows.Forms.Application]::Exit() })
+    $Bieu.ContextMenuStrip = $menu
+
+    $hen = New-Object System.Windows.Forms.Timer
+    $hen.Interval = 10000
+    $hen.Add_Tick({ MotLuot })
+    $hen.Start()
+
+    GhiNhatKy ('Khởi động phiên bản ' + $PhienBan + ' trên ' + $TenMay + ', gốc ' + $Goc)
+    MotLuot
+    [System.Windows.Forms.Application]::Run()
+    $Bieu.Dispose()
+    $mutex.ReleaseMutex()
+}
+ChayKhay
