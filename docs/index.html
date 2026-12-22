@@ -106,7 +106,7 @@ a.hoso{color:var(--xanh2);text-decoration:underline;cursor:pointer}
    - Co file config.js (SUPABASE_URL, SUPABASE_KEY) -> dung du lieu that.
    - Khong co -> che do chay thu (du lieu nap tu DU_LIEU_THU, khong luu).
    ===================================================================== */
-const PHIEN_BAN = '1.0';
+const PHIEN_BAN = '1.1';
 const $ = (s, g = document) => g.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const tien = v => v == null || v === '' ? '' : Number(v).toLocaleString('vi-VN');
@@ -168,8 +168,11 @@ async function apiSupabase(cfg) {
     async boQuaThuMuc(id) { return loi(await sb.rpc('hoan_tat_khong_thu_muc', { p_id: id })); },
     async luu(ma, cot) { return loi(await sb.from('cong_trinh').update(cot).eq('ma', ma).select()); },
     theoDoi(cb) {
-      let h; const goi = () => { clearTimeout(h); h = setTimeout(cb, 300); };
-      sb.channel('thay-doi')
+      // chi dang ky 1 lan; goi lai (vd dang nhap lai) thi chi doi ham xu ly
+      a._cb = cb;
+      if (a._kenh) return;
+      let h; const goi = () => { clearTimeout(h); h = setTimeout(() => a._cb(), 300); };
+      a._kenh = sb.channel('thay-doi-' + Math.random().toString(36).slice(2))
         .on('postgres_changes', { event: '*', schema: 'public', table: 'cong_trinh' }, goi)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'viec_thu_muc' }, goi)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'may_thu_muc' }, goi)
@@ -283,7 +286,8 @@ async function batDau() {
     else api = apiChayThu(window.DU_LIEU_THU);
   } catch (e) { $('#goc').innerHTML = `<p style="padding:20px">Không tải được app: ${esc(e.message)}</p>`; return; }
   if (!(await api.phien())) return veDangNhap();
-  await vaoApp();
+  try { await vaoApp(); }
+  catch (e) { try { await api.dangXuat(); } catch (_) {} veDangNhap('Phiên đăng nhập cũ hết hạn, đăng nhập lại giúp. (' + e.message + ')'); }
 }
 
 function veDangNhap(loi) {
@@ -301,6 +305,11 @@ function veDangNhap(loi) {
 }
 
 async function vaoApp() {
+  if (S.dangVao) return;
+  S.dangVao = true;
+  try { await vaoApp2(); } finally { S.dangVao = false; }
+}
+async function vaoApp2() {
   S.toi = await api.toi();
   if (S.toi.vai_tro === 'khong') {
     $('#goc').innerHTML = `<div class="dangnhap"><h2>Chưa được cấp quyền</h2><p>Tài khoản ${esc(S.toi.ten)} chưa có trong danh sách nhân viên. Nhờ quản lý thêm vào.</p><button class="nut" id="bX">Đăng xuất</button></div>`;
@@ -308,8 +317,8 @@ async function vaoApp() {
   }
   S.dm = await api.danhMuc();
   await taiLai();
-  api.theoDoi(taiLai);
-  setInterval(async () => { S.may = await api.may(); veMay(); }, 60000);
+  try { api.theoDoi(taiLai); } catch (e) { console.warn('Không bật được cập nhật trực tiếp:', e); }
+  if (!S.henMay) S.henMay = setInterval(async () => { try { S.may = await api.may(); veMay(); } catch (e) {} }, 60000);
 }
 
 async function taiLai() {
