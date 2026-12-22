@@ -4,10 +4,12 @@
 # trong thu muc goc OneDrive cua may nay, roi bao ket qua.
 # Cai dat: chay CaiDat.cmd (1 lan moi may).
 # =====================================================================
-$PhienBan = '1.0'
+$PhienBan = '1.1'
 $ErrorActionPreference = 'Stop'
 $KiemThu = [bool]$env:NM_KIEM_THU   # chi dung khi kiem thu tu dong
 if (-not $KiemThu) { Add-Type -AssemblyName System.Windows.Forms, System.Drawing, System.Security }
+try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch {}
+$DiaChiCapNhat = 'https://raw.githubusercontent.com/noithatnhatminhhuynh-coder/danh-muc-cong-trinh/main/thu-muc/'
 
 $ThuMucApp = if ($KiemThu) { $env:NM_KIEM_THU } else { Join-Path $env:APPDATA 'NhatMinhThuMuc' }
 $FileCauHinh = Join-Path $ThuMucApp 'cauhinh.json'
@@ -25,7 +27,8 @@ function GhiNhatKy([string]$s) {
 
 # ---- chi 1 ban chay tren 1 may ----
 $mutex = New-Object System.Threading.Mutex($false, 'Global\NhatMinhAppThuMuc')
-if (-not $KiemThu -and -not $mutex.WaitOne(0)) { exit }
+# doi toi 20s: ban cu vua tu cap nhat co the chua thoat han
+if (-not $KiemThu -and -not $mutex.WaitOne(20000)) { exit }
 
 $CH = Get-Content -LiteralPath $FileCauHinh -Raw -Encoding UTF8 | ConvertFrom-Json
 $MatKhau = if ($KiemThu) { $CH.MatKhauMaHoa } else { [Text.Encoding]::UTF8.GetString(
@@ -124,8 +127,41 @@ function LamViec($v) {
         }
         'chuyen'  { DiChuyen (DuongDanThat $v.tu) $den }
         'doi_ten' { DiChuyen (DuongDanThat $v.tu) $den }
+        'xoa' {
+            # Khong xoa han: chuyen vao 99_TAM - CHO PHAN LOAI\DA XOA. Khong thay thu muc cu thi coi nhu xong.
+            $tu = DuongDanThat $v.tu
+            if (Test-Path -LiteralPath $tu) { DiChuyen $tu $den }
+        }
         default   { throw ('Loại việc lạ: ' + $v.loai) }
     }
+}
+
+# ---------------- Tu cap nhat tu GitHub ----------------
+$script:LanCapNhat = [datetime]::MinValue
+function TuCapNhat {
+    if (((Get-Date) - $script:LanCapNhat).TotalHours -lt 6) { return }
+    $script:LanCapNhat = Get-Date
+    try {
+        $wc = New-Object Net.WebClient
+        $wc.Encoding = [Text.Encoding]::UTF8
+        $moi = $wc.DownloadString($DiaChiCapNhat + 'AppThuMuc.ps1?t=' + [DateTime]::Now.Ticks)
+        if ($moi -notmatch "\`$PhienBan = '([0-9.]+)'") { return }
+        $pbMoi = $Matches[1]
+        if ($pbMoi -eq $PhienBan) { return }
+        $loi = $null
+        [void][System.Management.Automation.Language.Parser]::ParseInput($moi, [ref]$null, [ref]$loi)
+        if ($loi.Count -gt 0) { GhiNhatKy ('Bản mới ' + $pbMoi + ' bị lỗi cú pháp, bỏ qua'); return }
+        $moHoSo = $wc.DownloadString($DiaChiCapNhat + 'MoHoSo.ps1?t=' + [DateTime]::Now.Ticks)
+        $bom = New-Object Text.UTF8Encoding($true)
+        [IO.File]::WriteAllText((Join-Path $ThuMucApp 'MoHoSo.ps1'), $moHoSo, $bom)
+        [IO.File]::WriteAllText((Join-Path $ThuMucApp 'AppThuMuc.ps1'), $moi, $bom)
+        GhiNhatKy ('Tự cập nhật ' + $PhienBan + ' -> ' + $pbMoi + ', khởi động lại')
+        $ps = "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe"
+        Start-Process $ps -ArgumentList ('-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + (Join-Path $ThuMucApp 'AppThuMuc.ps1') + '"') -WindowStyle Hidden
+        $script:DangThoat = $true
+        $Bieu.Visible = $false
+        [System.Windows.Forms.Application]::Exit()   # vong lap dung, cuoi script tra mutex cho ban moi
+    } catch { GhiNhatKy ('Không kiểm tra được bản mới: ' + $_.Exception.Message) }
 }
 
 # ---------------- Vong lap ----------------
@@ -134,7 +170,7 @@ $script:Loi = $null
 $script:DangChay = $false
 
 function MotLuot {
-    if ($script:DangChay) { return }
+    if ($script:DangChay -or $script:DangThoat) { return }
     $script:DangChay = $true
     try {
         if (((Get-Date) - $script:LanSong).TotalSeconds -ge 60) {
@@ -149,7 +185,7 @@ function MotLuot {
                 LamViec $v
                 Rpc 'bao_xong' @{ p_id = $v.id } | Out-Null
                 GhiNhatKy ('XONG  #' + $v.id + ' ' + $v.loai + ' ' + $v.ma + ' -> ' + $v.den)
-                $Bieu.ShowBalloonTip(3000, 'Thư mục hồ sơ', ($v.ma + ': đã ' + @{tao='tạo';chuyen='chuyển';doi_ten='đổi tên';bo_sung='bổ sung'}[$v.loai] + ' thư mục'), 'Info')
+                $Bieu.ShowBalloonTip(3000, 'Thư mục hồ sơ', ($v.ma + ': đã ' + @{tao='tạo';chuyen='chuyển';doi_ten='đổi tên';bo_sung='bổ sung';xoa='xoá (chuyển vào 99_TAM - CHO PHAN LOAI\DA XOA)'}[$v.loai] + ' thư mục'), 'Info')
             } catch {
                 $m = $_.Exception.Message
                 Rpc 'bao_xong' @{ p_id = $v.id; p_loi = $m } | Out-Null
@@ -158,7 +194,8 @@ function MotLuot {
             }
         }
         $script:Loi = $null
-        $Bieu.Text = 'App thư mục: đang chạy (' + $TenMay + ')'
+        $Bieu.Text = 'App thư mục ' + $PhienBan + ': đang chạy (' + $TenMay + ')'
+        if (-not $KiemThu) { TuCapNhat }
     } catch {
         if ($script:Loi -ne $_.Exception.Message) { GhiNhatKy ('Mất kết nối: ' + $_.Exception.Message) }
         $script:Loi = $_.Exception.Message

@@ -27,7 +27,7 @@ main{background:#fff;border-top:3px solid var(--xanh);min-height:70vh;padding:14
 .demo select{padding:2px 6px}
 .thanhcc{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
 .nut{border:0;border-radius:7px;padding:8px 14px;font-weight:600;color:#fff;background:var(--xanh2);cursor:pointer;white-space:nowrap}
-.nut.xanhla{background:#4E8A2E}.nut.vang{background:#C9940A}.nut.xam{background:#7A8794}.nut.do{background:var(--do)}
+.nut.xanhla{background:#4E8A2E}.nut.vang{background:#C9940A}.nut.xam{background:#7A8794}.nut.xoa{background:var(--do);color:#fff}
 .nut.vien{background:#fff;color:var(--xanh);border:1px solid var(--vien)}
 .nut:disabled{opacity:.4;cursor:not-allowed}
 .chip{display:inline-block;background:var(--xam);border-radius:14px;padding:3px 11px;font-size:13px;color:var(--mo);border:1px solid transparent;cursor:pointer}
@@ -109,7 +109,7 @@ a.hoso{color:var(--xanh2);text-decoration:underline;cursor:pointer}
    - Co file config.js (SUPABASE_URL, SUPABASE_KEY) -> dung du lieu that.
    - Khong co -> che do chay thu (du lieu nap tu DU_LIEU_THU, khong luu).
    ===================================================================== */
-const PHIEN_BAN = '1.2';
+const PHIEN_BAN = '1.3';
 const $ = (s, g = document) => g.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const tien = v => v == null || v === '' ? '' : Number(v).toLocaleString('vi-VN');
@@ -158,7 +158,10 @@ async function apiSupabase(cfg) {
         sb.from('mau_thu_muc').select('*').order('thu_tu')]);
       return { trangThai: loi(tt), doiTac: loi(dt), mau: loi(mau) };
     },
-    async ds() { return loi(await sb.from('v_cong_trinh').select('*').order('ma', { ascending: false }).limit(5000)); },
+    async ds() {
+      const [r, x] = await Promise.all([sb.from('v_cong_trinh').select('*').order('ma', { ascending: false }).limit(5000), a.dsDangXoa()]);
+      return loi(r).map(c => ({ ...c, dang_xoa: x.includes(c.ma) }));
+    },
     async may() { return loi(await sb.from('may_thu_muc').select('*')); },
     async donHang(ma) { return loi(await sb.from('v_don_hang').select('*').eq('ma_ct', ma).order('ma_dh')); },
     async thanhToan(dsDh) { return dsDh.length ? loi(await sb.from('thanh_toan').select('*').in('ma_dh', dsDh).order('ma_dh').order('dot')) : []; },
@@ -167,6 +170,8 @@ async function apiSupabase(cfg) {
     async chuyen(ma, moi) { return loi(await sb.rpc('chuyen_trang_thai', { p_ma: ma, p_moi: moi })); },
     async suaTen(ma, ten, dt) { return loi(await sb.rpc('sua_ten_doi_tac', { p_ma: ma, p_ten: ten, p_doi_tac: dt })); },
     async boSung(ma) { return loi(await sb.rpc('bo_sung_thu_muc', { p_ma: ma })); },
+    async xoa(ma) { return loi(await sb.rpc('xoa_cong_trinh', { p_ma: ma })); },
+    async dsDangXoa() { const r = await sb.from('v_cong_trinh_xoa').select('ma'); return r.error ? [] : r.data.map(x => x.ma); },
     async thuLai(id, huy) { return loi(await sb.rpc('thu_lai_viec', { p_id: id, p_huy: !!huy })); },
     async boQuaThuMuc(id) { return loi(await sb.rpc('hoan_tat_khong_thu_muc', { p_id: id })); },
     async luu(ma, cot) { return loi(await sb.from('cong_trinh').update(cot).eq('ma', ma).select()); },
@@ -199,10 +204,11 @@ function apiChayThu(D) {
     const sum = k => dsDh.reduce((s, x) => s + (Number(x[k]) || 0), 0);
     const cho = viec.filter(v => v.ma === c.ma && ['cho', 'dang_lam'].includes(v.tinh_trang)).length;
     const loiV = viec.filter(v => v.ma === c.ma && v.tinh_trang === 'loi').pop();
+    const dangXoa = viec.some(v => v.ma === c.ma && v.loai === 'xoa' && ['cho', 'dang_lam', 'loi'].includes(v.tinh_trang));
     return { ...c, ten_thu_muc: `${c.ma}_${c.doi_tac}_${c.ten_ngan}`, duong_dan: c.thu_muc || thuMucDuKien(c.ma, c.doi_tac, c.ten_ngan, c.trang_thai),
       ten_doi_tac: d.ten, da_xong: t.da_xong, thu_tu_tt: t.thu_tu,
       gia_tri_hd: dsDh.length && sum('tong_cong') ? sum('tong_cong') : null, da_thu: sum('da_thu') || null,
-      con_lai: dsDh.length && sum('tong_cong') ? sum('con_phai_thu') : null, viec_cho: cho, loi_thu_muc: loiV ? loiV.loi : null };
+      con_lai: dsDh.length && sum('tong_cong') ? sum('con_phai_thu') : null, viec_cho: cho, loi_thu_muc: loiV ? loiV.loi : null, dang_xoa: dangXoa };
   };
   const kiemQuyen = () => { if (!['quan_ly', 'nhap_lieu'].includes(vaiTro)) throw new Error('Bạn không có quyền'); };
   const dangCho = ma => { if (viec.some(v => v.ma === ma && ['cho', 'dang_lam'].includes(v.tinh_trang))) throw new Error('Công trình đang chờ xử lý thư mục, đợi xong rồi làm tiếp'); };
@@ -214,6 +220,7 @@ function apiChayThu(D) {
       const c = ct.find(x => x.ma === v.ma);
       if (v.loai !== 'tao' && Math.random() < 0.15) { v.tinh_trang = 'loi'; v.loi = 'Có file đang mở trong thư mục (giả lập). Đóng file rồi bấm Thử lại.'; nghe(); return; }
       v.tinh_trang = 'xong'; v.xong_luc = new Date().toISOString();
+      if (v.loai === 'xoa') { ct.splice(ct.indexOf(c), 1); nghe(); return; }
       c.thu_muc = v.den;
       if (v.loai === 'bo_sung') c.cau_truc = 'Đầy đủ';
       if (v.trang_thai_moi) { c.trang_thai = v.trang_thai_moi; c.ngay_hoan_thanh = v.trang_thai_moi === 'Hoàn thành' ? homNay() : null; }
@@ -261,6 +268,15 @@ function apiChayThu(D) {
       const tu = c.thu_muc || thuMucDuKien(c.ma, c.doi_tac, c.ten_ngan, c.trang_thai), t = tenNganChuan(ten);
       return xepViec({ ma, loai: 'doi_ten', tu, den: tu.replace(/[^\\]*$/, '') + `${ma}_${dt}_${t}`, ten_ngan_moi: t, doi_tac_moi: dt });
     },
+    async xoa(ma) {
+      if (vaiTro !== 'quan_ly') throw new Error('Chỉ quản lý mới xoá được công trình');
+      const c = ct.find(x => x.ma === ma); dangCho(ma);
+      const soDon = dh.filter(x => x.ma_ct === ma).length;
+      if (soDon) throw new Error(`Công trình ${ma} đang có ${soDon} đơn hàng, không xoá được. Xoá hoặc chuyển đơn hàng sang mã khác trước.`);
+      const d = new Date(), h = n => String(n).padStart(2, '0');
+      return xepViec({ ma, loai: 'xoa', tu: c.thu_muc || thuMucDuKien(c.ma, c.doi_tac, c.ten_ngan, c.trang_thai),
+        den: `99_TAM - CHO PHAN LOAI\\DA XOA\\${ma}_${c.doi_tac}_${c.ten_ngan}_xoa-${String(d.getFullYear()).slice(2)}${h(d.getMonth() + 1)}${h(d.getDate())}-${h(d.getHours())}${h(d.getMinutes())}` });
+    },
     async boSung(ma) {
       kiemQuyen(); const c = ct.find(x => x.ma === ma);
       return xepViec({ ma, loai: 'bo_sung', den: c.thu_muc || thuMucDuKien(c.ma, c.doi_tac, c.ten_ngan, c.trang_thai), thu_muc_con: dm.mau.filter(m => m.day_du).map(m => m.ten) });
@@ -273,7 +289,9 @@ function apiChayThu(D) {
     },
     async boQuaThuMuc(id) {
       kiemQuyen(); const v = viec.find(x => x.id === id), c = ct.find(x => x.ma === v.ma);
-      v.tinh_trang = 'xong'; c.thu_muc = v.den;
+      v.tinh_trang = 'xong';
+      if (v.loai === 'xoa') { ct.splice(ct.indexOf(c), 1); nghe(); return; }
+      c.thu_muc = v.den;
       if (v.trang_thai_moi) { c.trang_thai = v.trang_thai_moi; c.ngay_hoan_thanh = v.trang_thai_moi === 'Hoàn thành' ? homNay() : null; }
       if (v.ten_ngan_moi) c.ten_ngan = v.ten_ngan_moi; if (v.doi_tac_moi) c.doi_tac = v.doi_tac_moi; nghe();
     },
@@ -397,7 +415,7 @@ function locDs() {
 }
 
 function oDong(c) {
-  const hs = c.viec_cho ? `<span class="cho">⏳ đang xử lý thư mục</span>`
+  const hs = c.dang_xoa ? `<span class="loi">🗑 đang xoá</span>` : c.viec_cho ? `<span class="cho">⏳ đang xử lý thư mục</span>`
     : c.loi_thu_muc ? `<span class="loi" title="${esc(c.loi_thu_muc)}">⚠ lỗi thư mục</span>`
     : `<a class="hoso" data-mo="${esc(c.ma)}">Mở hồ sơ</a>`;
   return `<tr class="dong ${S.chon === c.ma ? 'chon' : ''}" data-ma="${esc(c.ma)}">
@@ -440,6 +458,7 @@ function veDanhMuc() {
     <button class="nut vang" id="bChuyen" ${moNut}>⇄ Chuyển trạng thái</button>
     <button class="nut vien" id="bSua" ${moNut}>✎ Sửa tên / đối tác</button>
     <button class="nut xanhla" id="bBoSung" ${moNut}>+ Bổ sung thư mục</button>` : ''}
+    ${laQL() ? `<button class="nut xoa" id="bXoa" ${dongChon && !dongChon.viec_cho ? '' : 'disabled'} title="Xoá công trình tạo nhầm">🗑 Xoá</button>` : ''}
     <button class="nut vien" id="bXem" ${dongChon ? '' : 'disabled'}>Xem chi tiết</button>
   </div>
   <div class="thanhcc dangchon">${dongChon
@@ -478,6 +497,7 @@ function veDanhMuc() {
     $('#bBoSung').onclick = () => hopBoSung(S.chon);
   }
   $('#bXem').onclick = () => moChiTiet(S.chon);
+  if ($('#bXoa')) $('#bXoa').onclick = () => hopXoa(S.chon);
   const bBo = $('#bBoChon'); if (bBo) bBo.onclick = () => { S.chon = null; veDanhMuc(); };
 }
 
@@ -567,6 +587,19 @@ function hopSuaTen(ma) {
   f.oninput = xem; f.onchange = xem; xem();
 }
 
+function hopXoa(ma) {
+  const c = S.ds.find(x => x.ma === ma); if (!c) return;
+  const p = hop(`Xoá công trình ${ma}`, `
+    <div>Chỉ dùng để xoá công trình <b>tạo nhầm</b>.<div class="xem">${esc(c.ten_thu_muc)}<br>${esc(c.trang_thai)}${c.khach_hang ? ' · ' + esc(c.khach_hang) : ''}</div></div>
+    <div style="font-size:13px;color:var(--mo)">Thư mục hồ sơ <b>không bị xoá hẳn</b>: app thư mục chuyển nó vào <b>99_TAM - CHO PHAN LOAI\\DA XOA</b>, muốn lấy lại thì kéo ra. Dòng trong danh mục chỉ mất sau khi chuyển thư mục xong. Công trình đã có đơn hàng thì không xoá được.</div>
+    <label>Gõ lại mã <b>${esc(ma)}</b> để xác nhận<input name="xn" autocomplete="off" placeholder="${esc(ma)}"></label>`,
+    'Xoá công trình', async f => {
+      if (f.xn.value.trim() !== ma) throw new Error('Mã gõ lại không khớp, chưa xoá.');
+      await api.xoa(ma); S.chon = null; thongBao(`Đã gửi lệnh xoá ${ma}. Dòng sẽ mất khi thư mục được chuyển xong.`);
+    });
+  $("#hOK", p).classList.add("xoa");
+}
+
 function hopBoSung(ma) {
   const c = S.ds.find(x => x.ma === ma);
   hop(`Bổ sung thư mục ${ma}`, `<div>Tạo thêm các thư mục con còn thiếu theo cấu trúc <b>Đầy đủ</b> cho:<div class="xem">${esc(c.duong_dan)}</div></div>
@@ -653,6 +686,7 @@ function veHuongDan() {
     <li><b>Chuyển trạng thái, sửa tên, bổ sung thư mục:</b> bấm chọn 1 dòng rồi bấm nút tương ứng. Thư mục được chuyển hoặc đổi tên tự động. Nếu có file đang mở, app báo lỗi và giữ nguyên; đóng file rồi bấm Thử lại ở trang CHI TIẾT.</li>
     <li><b>Mở hồ sơ:</b> trên máy tính đã cài app thư mục, bấm "Mở hồ sơ" để mở thư mục. Trên điện thoại, bấm sẽ chép đường dẫn.</li>
     <li><b>Chi tiết:</b> bấm đúp một dòng hoặc nút "Xem chi tiết". Sửa khách hàng, điện thoại, địa chỉ, hạn, ghi chú rồi bấm Lưu.</li>
+    <li><b>Xoá công trình tạo nhầm:</b> chỉ quản lý. Chọn dòng, bấm "🗑 Xoá", gõ lại mã. Thư mục hồ sơ được chuyển vào 99_TAM - CHO PHAN LOAI\\DA XOA chứ không xoá hẳn. Công trình đã có đơn hàng thì không xoá được.</li>
     <li><b>Khoá:</b> công trình Hoàn thành / Không làm bị khoá, chỉ quản lý sửa hoặc chuyển lại được.</li>
     <li><b>Nhiều người cùng lúc:</b> mọi người cùng mở được, thay đổi của người này hiện ngay trên máy người kia.</li>
   </ol>
