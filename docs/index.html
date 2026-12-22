@@ -33,6 +33,9 @@ main{background:#fff;border-top:3px solid var(--xanh);min-height:70vh;padding:14
 .chip{display:inline-block;background:var(--xam);border-radius:14px;padding:3px 11px;font-size:13px;color:var(--mo);border:1px solid transparent;cursor:pointer}
 .chip.on{background:#fff;border-color:var(--xanh);color:var(--xanh);font-weight:600}
 .chip b{color:var(--chu)}
+.dangchon{font-size:13.5px;min-height:30px}
+.dangchon .lydo{color:var(--vangd)}
+.nut.nho{padding:3px 9px;font-size:12.5px}
 .tim{padding:7px 10px;border:1px solid var(--vien);border-radius:7px;min-width:220px}
 select.loc{padding:7px;border:1px solid var(--vien);border-radius:7px}
 .khung{overflow:auto;border:1px solid var(--vien);border-radius:8px;max-height:calc(100vh - 250px)}
@@ -106,7 +109,7 @@ a.hoso{color:var(--xanh2);text-decoration:underline;cursor:pointer}
    - Co file config.js (SUPABASE_URL, SUPABASE_KEY) -> dung du lieu that.
    - Khong co -> che do chay thu (du lieu nap tu DU_LIEU_THU, khong luu).
    ===================================================================== */
-const PHIEN_BAN = '1.1';
+const PHIEN_BAN = '1.2';
 const $ = (s, g = document) => g.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const tien = v => v == null || v === '' ? '' : Number(v).toLocaleString('vi-VN');
@@ -423,15 +426,26 @@ function veDanhMuc() {
     if (moR) than += theoNam[n].map(oDong).join('');
   });
   const sua = quyenSua();
+  const dongChon = S.ds.find(c => c.ma === S.chon);
+  if (!dongChon) S.chon = null;
+  // Nut thao tac chi mo khi: co dong dang chon, dong chua bi khoa (hoac la quan ly), khong dang cho thu muc
+  const khoaDong = dongChon && dongChon.da_xong && !laQL();
+  const moNut = dongChon && !khoaDong && !dongChon.viec_cho ? '' : 'disabled';
+  const lyDo = !dongChon ? '' : khoaDong ? '🔒 Công trình đã xong nên bị khoá, chỉ quản lý thao tác được.'
+    : dongChon.viec_cho ? '⏳ Đang chờ xử lý thư mục, đợi xong rồi thao tác tiếp.' : '';
   const chips = [['mo', 'Đang mở', S.ds.filter(c => !c.da_xong).length], ...S.dm.trangThai.map(t => [t.ten, t.ten, dem(t.ten)]), ['tatca', 'Tất cả', S.ds.length]];
   $('#app').innerHTML = `
   <div class="thanhcc">
     ${sua ? `<button class="nut" id="bTao">+ Tạo công trình mới</button>
-    <button class="nut vang" id="bChuyen" ${S.chon ? '' : 'disabled'}>⇄ Chuyển trạng thái</button>
-    <button class="nut vien" id="bSua" ${S.chon ? '' : 'disabled'}>✎ Sửa tên / đối tác</button>
-    <button class="nut xanhla" id="bBoSung" ${S.chon ? '' : 'disabled'}>+ Bổ sung thư mục</button>` : ''}
-    <button class="nut vien" id="bXem" ${S.chon ? '' : 'disabled'}>Xem chi tiết</button>
+    <button class="nut vang" id="bChuyen" ${moNut}>⇄ Chuyển trạng thái</button>
+    <button class="nut vien" id="bSua" ${moNut}>✎ Sửa tên / đối tác</button>
+    <button class="nut xanhla" id="bBoSung" ${moNut}>+ Bổ sung thư mục</button>` : ''}
+    <button class="nut vien" id="bXem" ${dongChon ? '' : 'disabled'}>Xem chi tiết</button>
   </div>
+  <div class="thanhcc dangchon">${dongChon
+    ? `Đang chọn: <b>${esc(dongChon.ma)}</b> ${esc(dongChon.ten_ngan)} <span class="tt ${ttLop(dongChon.trang_thai)}">${esc(dongChon.trang_thai)}</span>
+       <button class="nut vien nho" id="bBoChon" title="Bỏ chọn">✕ Bỏ chọn</button> <span class="lydo">${esc(lyDo)}</span>`
+    : '<span class="trong">Bấm vào một dòng để chọn công trình, rồi bấm nút thao tác ở trên.</span>'}</div>
   <div class="thanhcc">
     ${chips.map(([k, t, n]) => `<span class="chip ${S.loc.tt === k ? 'on' : ''}" data-tt="${esc(k)}">${esc(t)}: <b>${n}</b></span>`).join('')}
     <span class="chip" style="cursor:default">Mã mới: <b>${maMoi()}</b></span>
@@ -464,6 +478,7 @@ function veDanhMuc() {
     $('#bBoSung').onclick = () => hopBoSung(S.chon);
   }
   $('#bXem').onclick = () => moChiTiet(S.chon);
+  const bBo = $('#bBoChon'); if (bBo) bBo.onclick = () => { S.chon = null; veDanhMuc(); };
 }
 
 function moChiTiet(ma) { S.chiTiet = ma; S.chon = ma; S.trang = 'chitiet'; ve(); }
@@ -525,6 +540,7 @@ function hopTao() {
 
 function hopChuyen(ma) {
   const c = S.ds.find(x => x.ma === ma);
+  if (!c) return;
   if (c.da_xong && !laQL()) return thongBao('Công trình đã xong và bị khoá. Cần quản lý chuyển.');
   const p = hop(`Chuyển trạng thái ${ma}`, `
     <div>${esc(c.ten_thu_muc)}<br>Hiện tại: <span class="tt ${ttLop(c.trang_thai)}">${esc(c.trang_thai)}</span></div>
