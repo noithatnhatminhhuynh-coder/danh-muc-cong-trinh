@@ -1,0 +1,33 @@
+# Tu chay cac file db/capnhat_*.sql len Supabase khi co file moi.
+# Can 1 secret (cai 1 lan): SUPABASE_ACCESS_TOKEN = Access token tao o
+# https://supabase.com/dashboard/account/tokens
+# Moi file chi chay 1 lan; da chay ghi vao bang public.da_chay_capnhat.
+name: Cap nhat co so du lieu
+on:
+  push:
+    branches: [main]
+    paths: ['db/capnhat_*.sql', '.github/workflows/capnhat-db.yml']
+  workflow_dispatch:
+jobs:
+  chay:
+    runs-on: ubuntu-latest
+    env:
+      TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      API: https://api.supabase.com/v1/projects/fspecprutakjavkknsyp/database/query
+    steps:
+      - uses: actions/checkout@v4
+      - name: Chay cac file chua chay
+        run: |
+          set -euo pipefail
+          if [ -z "$TOKEN" ]; then echo "::error::Chua co secret SUPABASE_ACCESS_TOKEN"; exit 1; fi
+          sql() { jq -n --arg q "$1" '{query:$q}' | curl -sS -f -X POST "$API" \
+                    -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" --data-binary @-; }
+          sql "create table if not exists public.da_chay_capnhat (ten text primary key, luc timestamptz default now()); alter table public.da_chay_capnhat enable row level security;" > /dev/null
+          da=$(sql "select coalesce(json_agg(ten),'[]') as d from public.da_chay_capnhat" | jq -r '.[0].d[]?' || true)
+          for f in $(ls db/capnhat_*.sql | sort); do
+            ten=$(basename "$f")
+            if echo "$da" | grep -qx "$ten"; then echo "Bo qua (da chay): $ten"; continue; fi
+            echo "Chay: $ten"
+            sql "$(cat "$f")" | head -c 2000; echo
+            sql "insert into public.da_chay_capnhat(ten) values ('$ten') on conflict do nothing" > /dev/null
+          done
