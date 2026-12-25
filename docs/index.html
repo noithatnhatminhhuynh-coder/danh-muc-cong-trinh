@@ -98,6 +98,7 @@ a.hoso{color:var(--xanh2);text-decoration:underline;cursor:pointer}
   .demo{font-size:12px}
   .truong{grid-template-columns:110px 1fr}
 }
+.hoso.khoa{opacity:.4;cursor:not-allowed;text-decoration:none}
 </style>
 </head>
 <body>
@@ -109,7 +110,7 @@ a.hoso{color:var(--xanh2);text-decoration:underline;cursor:pointer}
    - Co file config.js (SUPABASE_URL, SUPABASE_KEY) -> dung du lieu that.
    - Khong co -> che do chay thu (du lieu nap tu DU_LIEU_THU, khong luu).
    ===================================================================== */
-const PHIEN_BAN = '1.4';
+const PHIEN_BAN = '1.5';
 const $ = (s, g = document) => g.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const tien = v => v == null || v === '' ? '' : Number(v).toLocaleString('vi-VN');
@@ -419,7 +420,7 @@ function locDs() {
 function oDong(c) {
   const hs = c.dang_xoa ? `<span class="loi">🗑 đang xoá</span>` : c.viec_cho ? `<span class="cho">⏳ đang xử lý thư mục</span>`
     : c.loi_thu_muc ? `<span class="loi" title="${esc(c.loi_thu_muc)}">⚠ lỗi thư mục</span>`
-    : laMay() ? `<span class="trong" title="Tài khoản máy nội bộ đã khoá nút">🔒</span>`
+    : laMay() ? `<span class="hoso khoa" title="Tài khoản máy nội bộ đã khoá nút">Mở hồ sơ</span>`
     : `<a class="hoso" data-mo="${esc(c.ma)}">Mở hồ sơ</a>`;
   return `<tr class="dong ${S.chon === c.ma ? 'chon' : ''}" data-ma="${esc(c.ma)}">
     <td class="ma">${esc(c.ma)}</td><td>${esc(c.ten_ngan)}</td>
@@ -451,18 +452,19 @@ function veDanhMuc() {
   if (!dongChon) S.chon = null;
   // Nut thao tac chi mo khi: co dong dang chon, dong chua bi khoa (hoac la quan ly), khong dang cho thu muc
   const khoaDong = dongChon && dongChon.da_xong && !laQL();
-  const moNut = dongChon && !khoaDong && !dongChon.viec_cho ? '' : 'disabled';
+  const moNut = dongChon && !khoaDong && !dongChon.viec_cho && !laMay() ? '' : 'disabled';
+  const khoaMay = laMay() ? 'disabled title="Tài khoản máy nội bộ: nút đã khoá"' : '';
   const lyDo = !dongChon ? '' : khoaDong ? '🔒 Công trình đã xong nên bị khoá, chỉ quản lý thao tác được.'
     : dongChon.viec_cho ? '⏳ Đang chờ xử lý thư mục, đợi xong rồi thao tác tiếp.' : '';
   const chips = [['mo', 'Đang mở', S.ds.filter(c => !c.da_xong).length], ...S.dm.trangThai.map(t => [t.ten, t.ten, dem(t.ten)]), ['tatca', 'Tất cả', S.ds.length]];
   $('#app').innerHTML = `
   <div class="thanhcc">
-    ${sua ? `<button class="nut" id="bTao">+ Tạo công trình mới</button>
+    ${sua || laMay() ? `<button class="nut" id="bTao" ${khoaMay}>+ Tạo công trình mới</button>
     <button class="nut vang" id="bChuyen" ${moNut}>⇄ Chuyển trạng thái</button>
     <button class="nut vien" id="bSua" ${moNut}>✎ Sửa tên / đối tác</button>
     <button class="nut xanhla" id="bBoSung" ${moNut}>+ Bổ sung thư mục</button>` : ''}
-    ${laQL() ? `<button class="nut xoa" id="bXoa" ${dongChon && !dongChon.viec_cho ? '' : 'disabled'} title="Xoá công trình tạo nhầm">🗑 Xoá</button>` : ''}
-    ${laMay() ? '<span class="lydo">🔒 Tài khoản máy nội bộ: chỉ xem, các nút đã khoá.</span>' : `<button class="nut vien" id="bXem" ${dongChon ? '' : 'disabled'}>Xem chi tiết</button>`}
+    ${laQL() || laMay() ? `<button class="nut xoa" id="bXoa" ${dongChon && !dongChon.viec_cho && !laMay() ? '' : 'disabled'} title="Xoá công trình tạo nhầm">🗑 Xoá</button>` : ''}
+    <button class="nut vien" id="bXem" ${dongChon && !laMay() ? '' : 'disabled'}>Xem chi tiết</button>${laMay() ? ' <span class="lydo">🔒 Tài khoản máy nội bộ: chỉ xem, các nút đã khoá.</span>' : ''}
   </div>
   <div class="thanhcc dangchon">${dongChon
     ? `Đang chọn: <b>${esc(dongChon.ma)}</b> ${esc(dongChon.ten_ngan)} <span class="tt ${ttLop(dongChon.trang_thai)}">${esc(dongChon.trang_thai)}</span>
@@ -640,7 +642,7 @@ async function veChiTiet() {
     </div>
     <div class="the"><h3>Trạng thái & hồ sơ</h3>
       ${tr('Trạng thái', `<span class="tt ${ttLop(c.trang_thai)}">${esc(c.trang_thai)}</span>${c.da_xong ? ' 🔒' : ''}`)}
-      ${tr('Hồ sơ', laMay() ? '🔒 đã khoá' : `<a class="hoso" id="ctMo">Mở hồ sơ</a>`)}
+      ${tr('Hồ sơ', laMay() ? '<span class="hoso khoa" title="Tài khoản máy nội bộ đã khoá nút">Mở hồ sơ</span>' : `<a class="hoso" id="ctMo">Mở hồ sơ</a>`)}
       ${tr('Thư mục', `<span style="font-size:12.5px;word-break:break-all;white-space:normal">${esc(c.duong_dan)}</span>`)}
       ${tr('Cấu trúc', esc(c.cau_truc))}${tr('Ngày tạo', ngayVN(c.ngay_tao))}
       ${c.ngay_hoan_thanh ? tr('Ngày hoàn thành', ngayVN(c.ngay_hoan_thanh)) : ''}
