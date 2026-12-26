@@ -4,7 +4,7 @@
 # trong thu muc goc OneDrive cua may nay, roi bao ket qua.
 # Cai dat: chay CaiDat.cmd (1 lan moi may).
 # =====================================================================
-$PhienBan = '1.2'
+$PhienBan = '1.3'
 $ErrorActionPreference = 'Stop'
 $KiemThu = [bool]$env:NM_KIEM_THU   # chi dung khi kiem thu tu dong
 if (-not $KiemThu) { Add-Type -AssemblyName System.Windows.Forms, System.Drawing, System.Security }
@@ -28,7 +28,16 @@ function GhiNhatKy([string]$s) {
 # ---- chi 1 ban chay tren 1 may ----
 $mutex = New-Object System.Threading.Mutex($false, 'Global\NhatMinhAppThuMuc')
 # doi toi 20s: ban cu vua tu cap nhat co the chua thoat han
-if (-not $KiemThu -and -not $mutex.WaitOne(20000)) { exit }
+function LayMutex([int]$ms) { try { return $mutex.WaitOne($ms) } catch [System.Threading.AbandonedMutexException] { return $true } }
+if (-not $KiemThu -and -not (LayMutex 20000)) {
+    # ban cu bi ket (an bieu tuong nhung khong thoat): tat no roi chay ban nay
+    try {
+        Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" |
+            Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -like '*AppThuMuc.ps1*' } |
+            ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+    } catch {}
+    if (-not (LayMutex 15000)) { GhiNhatKy 'Không khởi động được: app khác vẫn đang chạy'; exit }
+}
 
 $CH = Get-Content -LiteralPath $FileCauHinh -Raw -Encoding UTF8 | ConvertFrom-Json
 $MatKhau = if ($KiemThu) { $CH.MatKhauMaHoa } else { [Text.Encoding]::UTF8.GetString(
@@ -277,7 +286,8 @@ function ChayKhay {
 
     GhiNhatKy ('Khởi động phiên bản ' + $PhienBan + ' trên ' + $TenMay + ', gốc ' + $Goc)
     MotLuot
-    [System.Windows.Forms.Application]::Run()
+    # vua tu cap nhat ngay luot dau (truoc khi vong lap chay): Exit() chua co tac dung, nen khong vao vong lap nua
+    if (-not $script:DangThoat) { [System.Windows.Forms.Application]::Run() }
     $Bieu.Dispose()
     $mutex.ReleaseMutex()
 }
