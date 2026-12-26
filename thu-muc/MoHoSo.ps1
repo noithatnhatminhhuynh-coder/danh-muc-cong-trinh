@@ -5,7 +5,7 @@ $CH = Get-Content -LiteralPath (Join-Path $env:APPDATA 'NhatMinhThuMuc\cauhinh.j
 $Goc = $CH.ThuMucGoc.TrimEnd('\')
 $tuongDoi = [Uri]::UnescapeDataString(($Url -replace '^nhatminh-hoso:', '')).Trim('/').Replace('/', '\')
 if ($tuongDoi -match '(^|\\)\.\.(\\|$)' -or $tuongDoi -match ':' -or $tuongDoi -match '^\\') { exit }
-$duong = Join-Path $Goc $tuongDoi
+$duong = if ($tuongDoi) { Join-Path $Goc $tuongDoi } else { $Goc }
 if (-not (Test-Path -LiteralPath $duong)) {
     # Tim theo ma (vd 2026-087_...) trong 3 cap thu muc
     $ma = ([IO.Path]::GetFileName($tuongDoi) -split '_')[0]

@@ -4,7 +4,7 @@
 # trong thu muc goc OneDrive cua may nay, roi bao ket qua.
 # Cai dat: chay CaiDat.cmd (1 lan moi may).
 # =====================================================================
-$PhienBan = '1.1'
+$PhienBan = '1.2'
 $ErrorActionPreference = 'Stop'
 $KiemThu = [bool]$env:NM_KIEM_THU   # chi dung khi kiem thu tu dong
 if (-not $KiemThu) { Add-Type -AssemblyName System.Windows.Forms, System.Drawing, System.Security }
@@ -164,6 +164,49 @@ function TuCapNhat {
     } catch { GhiNhatKy ('Không kiểm tra được bản mới: ' + $_.Exception.Message) }
 }
 
+# ---------------- Cay thu muc (trang THU MUC tren app web) ----------------
+# Quet ten thu muc + so file trong thu muc goc (khong doc noi dung file), gui len khi co thay doi.
+$script:LanCay = [datetime]::MinValue
+$script:MaCay = ''
+function QuetCay {
+    $ds = New-Object System.Collections.Generic.List[object]
+    $ngan = New-Object System.Collections.Generic.Stack[string]
+    $ngan.Push($Goc)
+    $dai = $Goc.Length + 1
+    while ($ngan.Count -gt 0) {
+        $tm = $ngan.Pop()
+        try { $con = [IO.Directory]::GetDirectories($tm) } catch { continue }
+        foreach ($c in $con) {
+            try {
+                $ten = [IO.Path]::GetFileName($c)
+                if ($ten.StartsWith('.') -or $ten.StartsWith('~')) { continue }
+                $tt = [IO.File]::GetAttributes($c)
+                if (($tt -band [IO.FileAttributes]::Hidden) -or ($tt -band [IO.FileAttributes]::System)) { continue }
+                $f = 0; try { $f = [IO.Directory]::GetFiles($c).Length } catch {}
+                $ds.Add([pscustomobject]@{ d = $c.Substring($dai).Replace('/', '\'); f = $f })
+                $ngan.Push($c)
+            } catch {}
+        }
+        if ($ds.Count -gt 20000) { break }
+    }
+    return ,$ds
+}
+function GuiCay([switch]$Ngay) {
+    if (-not $Ngay -and ((Get-Date) - $script:LanCay).TotalMinutes -lt 15) { return }
+    $script:LanCay = Get-Date
+    try {
+        $ds = QuetCay
+        if ($ds.Count -eq 0) { return }
+        $chuoi = ($ds | ForEach-Object { $_.d + '|' + $_.f }) -join "`n"
+        $md5 = [Security.Cryptography.MD5]::Create()
+        $ma = [BitConverter]::ToString($md5.ComputeHash([Text.Encoding]::UTF8.GetBytes($chuoi)))
+        if (-not $Ngay -and $ma -eq $script:MaCay) { return }
+        $n = Rpc 'nap_cay' @{ p_may = $TenMay; p_ds = $ds.ToArray() }
+        $script:MaCay = $ma
+        GhiNhatKy ('Gửi cây thư mục: ' + $n + ' thư mục')
+    } catch { GhiNhatKy ('Không gửi được cây thư mục: ' + $_.Exception.Message) }
+}
+
 # ---------------- Vong lap ----------------
 $script:LanSong = [datetime]::MinValue
 $script:Loi = $null
@@ -195,6 +238,7 @@ function MotLuot {
         }
         $script:Loi = $null
         $Bieu.Text = 'App thư mục ' + $PhienBan + ': đang chạy (' + $TenMay + ')'
+        GuiCay
         if (-not $KiemThu) { TuCapNhat }
     } catch {
         if ($script:Loi -ne $_.Exception.Message) { GhiNhatKy ('Mất kết nối: ' + $_.Exception.Message) }
@@ -221,6 +265,7 @@ function ChayKhay {
     [void]$menu.Items.Add('Mở app web', $null, { if ($CH.DiaChiWeb) { Start-Process $CH.DiaChiWeb } })
     [void]$menu.Items.Add('Xem nhật ký', $null, { Start-Process notepad.exe $FileNhatKy })
     [void]$menu.Items.Add('Kiểm tra ngay', $null, { MotLuot })
+    [void]$menu.Items.Add('Gửi cây thư mục ngay', $null, { GuiCay -Ngay })
     [void]$menu.Items.Add('-')
     [void]$menu.Items.Add('Thoát', $null, { $Bieu.Visible = $false; [System.Windows.Forms.Application]::Exit() })
     $Bieu.ContextMenuStrip = $menu
