@@ -4,7 +4,7 @@
 # trong thu muc goc OneDrive cua may nay, roi bao ket qua.
 # Cai dat: chay CaiDat.cmd (1 lan moi may).
 # =====================================================================
-$PhienBan = '1.3'
+$PhienBan = '1.4'
 $ErrorActionPreference = 'Stop'
 $KiemThu = [bool]$env:NM_KIEM_THU   # chi dung khi kiem thu tu dong
 if (-not $KiemThu) { Add-Type -AssemblyName System.Windows.Forms, System.Drawing, System.Security }
@@ -216,6 +216,32 @@ function GuiCay([switch]$Ngay) {
     } catch { GhiNhatKy ('Không gửi được cây thư mục: ' + $_.Exception.Message) }
 }
 
+# ---------------- Giao thuc nhatminh-hoso khong bat cua so CMD ----------------
+# Mo qua wscript (khong co cua so) -> powershell an -> MoHoSo.ps1
+function DangKyGiaoThuc {
+    try {
+        $vbs = Join-Path $ThuMucApp 'MoHoSo.vbs'
+        $noiDung = @(
+            "' Mo ho so khong hien cua so (do app thu muc tao)",
+            'Set sh = CreateObject("WScript.Shell")',
+            'Set fs = CreateObject("Scripting.FileSystemObject")',
+            'thuMuc = fs.GetParentFolderName(WScript.ScriptFullName)',
+            'ps = sh.ExpandEnvironmentStrings("%WINDIR%") & "\System32\WindowsPowerShell\v1.0\powershell.exe"',
+            'url = ""',
+            'If WScript.Arguments.Count > 0 Then url = WScript.Arguments(0)',
+            'sh.Run """" & ps & """ -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File """ & thuMuc & "\MoHoSo.ps1"" """ & url & """", 0, False'
+        ) -join "`r`n"
+        [IO.File]::WriteAllText($vbs, $noiDung, [Text.Encoding]::ASCII)
+        $k = 'HKCU:\Software\Classes\nhatminh-hoso\shell\open\command'
+        $lenh = '"' + $env:WINDIR + '\System32\wscript.exe" "' + $vbs + '" "%1"'
+        if ((Get-ItemProperty -Path $k -ErrorAction SilentlyContinue).'(default)' -ne $lenh) {
+            New-Item -Path $k -Force | Out-Null
+            Set-ItemProperty -Path $k -Name '(default)' -Value $lenh
+            GhiNhatKy 'Đổi nút Mở hồ sơ sang chạy ẩn (không bật cửa sổ CMD)'
+        }
+    } catch { GhiNhatKy ('Không đăng ký được nút Mở hồ sơ chạy ẩn: ' + $_.Exception.Message) }
+}
+
 # ---------------- Vong lap ----------------
 $script:LanSong = [datetime]::MinValue
 $script:Loi = $null
@@ -285,6 +311,7 @@ function ChayKhay {
     $hen.Start()
 
     GhiNhatKy ('Khởi động phiên bản ' + $PhienBan + ' trên ' + $TenMay + ', gốc ' + $Goc)
+    DangKyGiaoThuc
     MotLuot
     # vua tu cap nhat ngay luot dau (truoc khi vong lap chay): Exit() chua co tac dung, nen khong vao vong lap nua
     if (-not $script:DangThoat) { [System.Windows.Forms.Application]::Run() }

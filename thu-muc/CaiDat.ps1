@@ -44,6 +44,7 @@ New-Item -Path "$k\shell\open\command" -Force | Out-Null
 Set-ItemProperty -Path $k -Name '(default)' -Value 'URL:Mo ho so cong trinh'
 Set-ItemProperty -Path $k -Name 'URL Protocol' -Value ''
 Set-ItemProperty -Path "$k\shell\open\command" -Name '(default)' -Value "`"$ps`" -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$app\MoHoSo.ps1`" `"%1`""
+# (app thu muc 1.4+ tu doi lenh nay sang wscript + MoHoSo.vbs de khong bat cua so CMD)
 
 # Tu chay khi bat may
 $lnk = Join-Path ([Environment]::GetFolderPath('Startup')) 'App thu muc ho so.lnk'
