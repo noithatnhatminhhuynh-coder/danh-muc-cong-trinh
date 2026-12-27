@@ -142,7 +142,7 @@ a.hoso{color:var(--xanh2);text-decoration:underline;cursor:pointer}
    - Co file config.js (SUPABASE_URL, SUPABASE_KEY) -> dung du lieu that.
    - Khong co -> che do chay thu (du lieu nap tu DU_LIEU_THU, khong luu).
    ===================================================================== */
-const PHIEN_BAN = '1.9';
+const PHIEN_BAN = '1.10';
 const $ = (s, g = document) => g.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const tien = v => v == null || v === '' ? '' : Number(v).toLocaleString('vi-VN');
@@ -482,8 +482,7 @@ function maMoi() {
 const COT_TIEN = [['gia_tri_hd', 'Giá trị HĐ', 'an-dt so'], ['da_thu', 'Đã thu', 'an-dt so'], ['con_lai', 'Còn phải thu', 'an-dt so'], ['tt_tien', 'Tình trạng tiền', 'an-dt']];
 const cotDM = () => [
   ['ma', 'Mã'], ['ten_ngan', 'Tên ngắn'], ['doi_tac', 'Đối tác'], ['trang_thai', 'Trạng thái'], ['ho_so', 'Hồ sơ'],
-  ['khach_hang', 'Khách hàng', 'an-dt'], ...(laQL() ? COT_TIEN : []),
-  ['han_ban_giao', 'Hạn bàn giao', 'an-dt'], ['phu_trach', 'Phụ trách', 'an-dt']];
+  ['khach_hang', 'Khách hàng', 'an-dt'], ...(laQL() ? COT_TIEN : [])];
 
 function locDs() {
   const q = tenNganChuan(S.loc.q), qt = S.loc.q.trim().toLowerCase();
@@ -509,8 +508,7 @@ function oDong(c) {
     ${laQL() ? `<td class="an-dt so">${c.gia_tri_hd == null ? '<span class="trong">—</span>' : tien(c.gia_tri_hd)}</td>
     <td class="an-dt so">${c.da_thu == null ? '<span class="trong">—</span>' : tien(c.da_thu)}</td>
     <td class="an-dt so ${Number(c.con_lai) > 0 ? 'do' : ''}">${c.con_lai == null ? '<span class="trong">—</span>' : tien(c.con_lai)}</td>
-    <td class="an-dt"><span class="ttt ttt-${TT_TIEN.indexOf(ttTien(c))}">${ttTien(c)}</span></td>` : ''}
-    <td class="an-dt">${ngayVN(c.han_ban_giao)}</td><td class="an-dt">${esc(c.phu_trach)}</td></tr>`;
+    <td class="an-dt"><span class="ttt ttt-${TT_TIEN.indexOf(ttTien(c))}">${ttTien(c)}</span></td>` : ''}</tr>`;
 }
 
 function veDanhMuc() {
@@ -565,7 +563,7 @@ function veDanhMuc() {
   <div class="khung"><table><thead><tr>${COT.map(([k, t, l]) => `<th class="${l || ''}" data-k="${k}">${t}${S.sapXep && S.sapXep[0] === k ? (S.sapXep[1] > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('')}</tr></thead>
   <tbody id="than">${than || '<tr><td colspan="${nCot}" class="trong" style="padding:20px">Không có công trình nào khớp bộ lọc.</td></tr>'}</tbody>
   ${laQL() && ds.length ? (() => { const cong = k => ds.reduce((s, c) => s + (Number(c[k]) || 0), 0); return `<tfoot><tr class="dongtong"><td colspan="6">Cộng ${ds.length} công trình đang lọc</td>
-    <td class="an-dt so">${tien(cong('gia_tri_hd'))}</td><td class="an-dt so">${tien(cong('da_thu'))}</td><td class="an-dt so do">${tien(cong('con_lai'))}</td><td colspan="3"></td></tr></tfoot>`; })() : ''}</table></div>`;
+    <td class="an-dt so">${tien(cong('gia_tri_hd'))}</td><td class="an-dt so">${tien(cong('da_thu'))}</td><td class="an-dt so do">${tien(cong('con_lai'))}</td><td></td></tr></tfoot>`; })() : ''}</table></div>`;
 
   $('#app').querySelectorAll('.chip[data-tt]').forEach(c => c.onclick = () => { S.loc.tt = c.dataset.tt; S.moNam = {}; veDanhMuc(); });
   const tim = $('#tim');
