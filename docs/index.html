@@ -108,6 +108,21 @@ a.hoso{color:var(--xanh2);text-decoration:underline;cursor:pointer}
 .cay-so,.cay-duong{color:#99A;font-size:12px}
 .cay-duong{overflow:hidden;text-overflow:ellipsis}
 .cay-hien{cursor:pointer;font-size:12px;color:#567;text-decoration:underline}
+.th-luoi{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:12px}
+@media (max-width:900px){.th-luoi{grid-template-columns:1fr}}
+.th-bang{width:100%;border-collapse:collapse;font-size:13.5px}
+.th-bang th{background:var(--xanh);color:#fff;font-weight:600;padding:6px 8px;text-align:left;white-space:nowrap}
+.th-bang td{padding:5px 8px;border-top:1px solid var(--vien)}
+.th-bang .so{text-align:right}
+.th-tong td{font-weight:700;background:#F5F7FA}
+.th-chon td{background:#FFF6D6;font-weight:700}
+.th-so,.th-nam,.th-ct{cursor:pointer;color:var(--xanh)}
+.th-so:hover,.th-nam:hover,.th-ct:hover{text-decoration:underline}
+.th-thanh{display:flex;align-items:center;gap:6px}
+.th-thanh span{display:inline-block;height:10px;background:#9DBFE0;border-radius:2px;max-width:140px;min-width:2px}
+.th-thanh span{flex:0 0 auto}
+.th-the[data-tt]{cursor:pointer}
+.th-the[data-tt]:hover{border-color:var(--xanh)}
 .hoso.khoa{opacity:.4;cursor:not-allowed;text-decoration:none}
 </style>
 </head>
@@ -120,7 +135,7 @@ a.hoso{color:var(--xanh2);text-decoration:underline;cursor:pointer}
    - Co file config.js (SUPABASE_URL, SUPABASE_KEY) -> dung du lieu that.
    - Khong co -> che do chay thu (du lieu nap tu DU_LIEU_THU, khong luu).
    ===================================================================== */
-const PHIEN_BAN = '1.7';
+const PHIEN_BAN = '1.8';
 const $ = (s, g = document) => g.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const tien = v => v == null || v === '' ? '' : Number(v).toLocaleString('vi-VN');
@@ -419,7 +434,7 @@ function ve() {
     S.suaDo = false; S.canhBao = false; S.trang = b.dataset.t; ve();
   };
   veMay();
-  ({ danhmuc: veDanhMuc, chitiet: veChiTiet, thumuc: veThuMuc, tonghop: veDotSau, donhang: veDotSau, thanhtoan: veDotSau, huongdan: veHuongDan })[S.trang]();
+  ({ danhmuc: veDanhMuc, chitiet: veChiTiet, thumuc: veThuMuc, tonghop: veTongHop, donhang: veDotSau, thanhtoan: veDotSau, huongdan: veHuongDan })[S.trang]();
 }
 
 function ttLop(ten) { const t = S.dm.trangThai.find(x => x.ten === ten); return 'tt-' + (t ? t.thu_tu - 1 : 3); }
@@ -760,6 +775,59 @@ async function veChiTiet() {
       try { luu.disabled = true; await api.luu(c.ma, cot); S.suaDo = false; thongBao('Đã lưu.'); await taiLai(); } catch (e) { luu.disabled = false; thongBao(e.message); }
     };
   }
+}
+
+/* ----- TONG HOP: chi xem, loc theo nam (theo Ma NAM-SO) ----- */
+function veTongHop() {
+  const tts = S.dm.trangThai, nam = S.namTH || 'tatca';
+  const cacNam = [...new Set(S.ds.map(c => c.ma.slice(0, 4)))].sort().reverse();
+  const ds = nam === 'tatca' ? S.ds : S.ds.filter(c => c.ma.startsWith(nam + '-'));
+  const dem = (l, tt) => l.filter(c => c.trang_thai === tt).length;
+  const so = n => n ? n.toLocaleString('vi-VN') : '<span class="trong">0</span>';
+  const o = (n, tt, dt, nm) => n ? `<a class="th-so" data-tt="${esc(tt || 'tatca')}" data-dt="${esc(dt || '')}" data-nam="${esc(nm || '')}">${n.toLocaleString('vi-VN')}</a>` : '<span class="trong">0</span>';
+  // the so tren cung
+  const the = [...tts.map(t => [dem(ds, t.ten), t.ten + (t.da_xong && nam !== 'tatca' ? ' (mã năm ' + nam + ')' : ''), t.ten]), [ds.length, 'Tổng công trình', 'tatca']];
+  // doi tac x trang thai
+  const dtCo = S.dm.doiTac.map(d => ({ d, l: ds.filter(c => c.doi_tac === d.ma) })).filter(x => x.l.length).sort((a, b) => b.l.length - a.l.length);
+  const maxDT = Math.max(1, ...dtCo.map(x => x.l.length));
+  const namLoc = nam === 'tatca' ? '' : nam;
+  const bangDT = `<table class="th-bang"><thead><tr><th>Đối tác</th>${tts.map(t => `<th class="so">${esc(t.ten)}</th>`).join('')}<th>Tổng</th></tr></thead><tbody>
+    ${dtCo.map(({ d, l }) => `<tr><td><b>${esc(d.ma)}</b> - ${esc(d.ten)}</td>${tts.map(t => `<td class="so">${o(dem(l, t.ten), t.ten, d.ma, namLoc)}</td>`).join('')}
+      <td><div class="th-thanh"><span style="width:${Math.max(2, Math.round(l.length / maxDT * 140))}px"></span><a class="th-so" data-tt="tatca" data-dt="${esc(d.ma)}" data-nam="${esc(namLoc)}">${l.length}</a></div></td></tr>`).join('')}
+    <tr class="th-tong"><td>Cộng</td>${tts.map(t => `<td class="so">${so(dem(ds, t.ten))}</td>`).join('')}<td class="so" style="text-align:left">${ds.length}</td></tr></tbody></table>`;
+  // theo nam
+  const bangNam = `<table class="th-bang"><thead><tr><th>Năm</th>${tts.map(t => `<th class="so">${esc(t.ten)}</th>`).join('')}<th class="so">Tổng</th></tr></thead><tbody>
+    ${cacNam.map(n => { const l = S.ds.filter(c => c.ma.startsWith(n + '-'));
+      return `<tr class="${n === nam ? 'th-chon' : ''}" ><td><a class="th-nam" data-chonnam="${n}">${n}</a></td>${tts.map(t => `<td class="so">${o(dem(l, t.ten), t.ten, '', n)}</td>`).join('')}<td class="so">${o(l.length, 'tatca', '', n)}</td></tr>`; }).join('')}</tbody></table>`;
+  // tre ban giao: chua xong, co han, han < hom nay
+  const hn = homNay();
+  const tre = ds.filter(c => !c.da_xong && c.han_ban_giao && c.han_ban_giao < hn).sort((a, b) => a.han_ban_giao < b.han_ban_giao ? -1 : 1);
+  const chuaHan = ds.filter(c => !c.da_xong && !c.han_ban_giao).length;
+  const sap = ds.filter(c => !c.da_xong && c.han_ban_giao && c.han_ban_giao >= hn && (new Date(c.han_ban_giao) - new Date(hn)) / 864e5 <= 14).sort((a, b) => a.han_ban_giao < b.han_ban_giao ? -1 : 1);
+  const dongCT = (c, nhan) => `<tr><td><a class="th-ct" data-ma="${esc(c.ma)}">${esc(c.ma)}</a> ${esc(c.ten_ngan)}</td><td>${ngayVN(c.han_ban_giao)} ${nhan}</td><td>${esc(c.phu_trach || '')}</td></tr>`;
+  const bangViec = `<table class="th-bang"><thead><tr><th>Công trình</th><th>Hạn bàn giao</th><th>Phụ trách</th></tr></thead><tbody>
+    ${tre.map(c => dongCT(c, '<span class="loi">· quá hạn</span>')).join('')}${sap.map(c => dongCT(c, '<span class="cho">· trong 14 ngày</span>')).join('')}
+    ${tre.length + sap.length ? '' : '<tr><td colspan="3" class="trong">Không có công trình nào quá hạn hoặc sắp tới hạn.</td></tr>'}</tbody></table>
+    <div class="trong" style="font-size:12.5px;padding:6px 2px">${chuaHan} công trình đang mở chưa ghi hạn bàn giao.</div>`;
+  $('#app').innerHTML = `<div id="th">
+  <div class="thanhcc">Năm: <select class="loc" id="namTH"><option value="tatca">Tất cả</option>${cacNam.map(n => `<option ${n === nam ? 'selected' : ''}>${n}</option>`).join('')}</select>
+    <span class="trong" style="font-size:12.5px">Lọc theo năm trong mã công trình (NĂM-SỐ). Bấm vào con số để xem danh sách bên DANH MỤC.</span>
+    <span style="margin-left:auto">Mã mới tiếp theo: <b style="color:var(--xanh)">${maMoi()}</b></span></div>
+  <div class="kpi">${the.map(([n, t, k]) => `<div class="th-the" data-tt="${esc(k)}" data-nam="${esc(namLoc)}"><b>${n.toLocaleString('vi-VN')}</b>${esc(t)}</div>`).join('')}
+    <div><b>${tre.length}</b>Quá hạn bàn giao</div></div>
+  <div class="th-luoi">
+    <div class="the"><h3>Đối tác × Trạng thái ${nam === 'tatca' ? '' : '· năm ' + nam}</h3>${bangDT}</div>
+    <div class="the"><h3>Theo năm <span class="trong" style="font-weight:normal">· bấm năm để chọn</span></h3>${bangNam}</div>
+  </div>
+  <div class="the" style="margin-top:12px"><h3>Việc cần để ý: bàn giao quá hạn / sắp tới hạn</h3>${bangViec}</div>
+  <div class="ghichu">Phần tiền (giá trị hợp đồng, còn phải thu, công nợ cần thu) sẽ thêm sau khi làm xong phần đơn hàng, chỉ tài khoản quản lý thấy.</div></div>`;
+  $('#namTH').onchange = e => { S.namTH = e.target.value; veTongHop(); };
+  $('#th').onclick = e => {
+    const n = e.target.closest('[data-chonnam]'); if (n) { S.namTH = n.dataset.chonnam; return veTongHop(); }
+    const c = e.target.closest('.th-ct'); if (c) return moChiTiet(c.dataset.ma);
+    const x = e.target.closest('.th-so, .th-the[data-tt]');
+    if (x) { S.loc = { tt: x.dataset.tt, dt: x.dataset.dt || '', q: x.dataset.nam ? x.dataset.nam + '-' : '' }; S.chon = null; S.trang = 'danhmuc'; ve(); }
+  };
 }
 
 /* ----- Cac trang khac ----- */
