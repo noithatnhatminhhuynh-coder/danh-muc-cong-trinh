@@ -130,6 +130,11 @@ a.hoso{color:var(--xanh2);text-decoration:underline;cursor:pointer}
 .dongtong td{font-weight:700;background:#F5F7FA;border-top:2px solid var(--vien)}
 .ttt{font-size:12px;padding:1px 6px;border-radius:8px;white-space:nowrap}
 .ttt-0{background:#FDE8E8;color:#B42318}.ttt-1{background:#FFF4D6;color:#8A6100}.ttt-2{background:#E6F4EA;color:#1E7B34}.ttt-3{background:#EEF0F3;color:#667}
+.lech{border:1px solid #F0C36D;background:#FFF8E6;border-radius:8px;padding:8px 12px;margin:0 0 12px;font-size:13.5px}
+.lech-dau{cursor:pointer}
+.lech-dong{border-top:1px dashed #F0C36D;padding:7px 0}
+.lech-dong:first-of-type{border-top:0}
+.lech-duong{font-size:12.5px;color:#555;margin-top:3px;word-break:break-all}
 .hoso.khoa{opacity:.4;cursor:not-allowed;text-decoration:none}
 </style>
 </head>
@@ -142,7 +147,7 @@ a.hoso{color:var(--xanh2);text-decoration:underline;cursor:pointer}
    - Co file config.js (SUPABASE_URL, SUPABASE_KEY) -> dung du lieu that.
    - Khong co -> che do chay thu (du lieu nap tu DU_LIEU_THU, khong luu).
    ===================================================================== */
-const PHIEN_BAN = '1.10';
+const PHIEN_BAN = '1.11';
 const $ = (s, g = document) => g.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const tien = v => v == null || v === '' ? '' : Number(v).toLocaleString('vi-VN');
@@ -218,6 +223,8 @@ async function apiSupabase(cfg) {
     async xoaKhoan(ma_dh) { return loi(await sb.from('don_hang').delete().eq('ma_dh', ma_dh).select()); },
     async themThu(cot) { return loi(await sb.from('thanh_toan').insert(cot).select()); },
     async xoaThu(id) { return loi(await sb.from('thanh_toan').delete().eq('id', id).select()); },
+    async lechThuMuc() { const r = await sb.rpc('ds_lech_thu_muc'); return r.error ? [] : r.data; },
+    async ghiNhanThuMuc(ma, duong) { return loi(await sb.rpc('ghi_nhan_thu_muc', { p_ma: ma, p_duong: duong })); },
     async viec(ma) { return loi(await sb.from('viec_thu_muc').select('*').eq('ma', ma).order('id', { ascending: false }).limit(20)); },
     async tao(p) { return loi(await sb.rpc('tao_cong_trinh', p)); },
     async chuyen(ma, moi) { return loi(await sb.rpc('chuyen_trang_thai', { p_ma: ma, p_moi: moi })); },
@@ -323,6 +330,8 @@ function apiChayThu(D) {
     async xoaKhoan(ma_dh) { if (vaiTro !== 'quan_ly') throw new Error('Chỉ quản lý'); const i = dh.findIndex(x => x.ma_dh === ma_dh); dh.splice(i, 1); for (let j = tt.length - 1; j >= 0; j--) if (tt[j].ma_dh === ma_dh) tt.splice(j, 1); nghe(); },
     async themThu(cot) { if (vaiTro !== 'quan_ly') throw new Error('Chỉ quản lý'); tt.push({ id: Date.now(), ...cot }); nghe(); },
     async xoaThu(id) { if (vaiTro !== 'quan_ly') throw new Error('Chỉ quản lý'); tt.splice(tt.findIndex(x => x.id === id), 1); nghe(); },
+    async lechThuMuc() { return []; },
+    async ghiNhanThuMuc() { throw new Error('Bản chạy thử không có cây thư mục thật'); },
     async viec(ma) { return viec.filter(v => v.ma === ma).slice().reverse(); },
     async tao(p) {
       kiemQuyen();
@@ -426,7 +435,7 @@ async function taiLai() {
   // dang go/sua do dang hoac dang mo hop thoai: doi chut roi moi ve lai, tranh mat chu dang go
   const dangGo = document.activeElement && document.activeElement.closest('#app') && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
   if (S.suaDo || dangGo || $('.phu')) { clearTimeout(S.henTai); S.henTai = setTimeout(taiLai, 3000); return; }
-  [S.ds, S.may] = await Promise.all([api.ds(), api.may()]);
+  [S.ds, S.may, S.lech] = await Promise.all([api.ds(), api.may(), laQL() ? api.lechThuMuc().catch(() => []) : []]);
   ve();
   // phong khi mat ket noi truc tiep: con lenh thu muc dang cho thi tu tai lai sau vai giay
   clearTimeout(S.henTai);
@@ -554,6 +563,7 @@ function veDanhMuc() {
     ${chips.map(([k, t, n]) => `<span class="chip ${S.loc.tt === k ? 'on' : ''}" data-tt="${esc(k)}">${esc(t)}: <b>${n}</b></span>`).join('')}
     <span class="chip" style="cursor:default">Mã mới: <b>${maMoi()}</b></span>
   </div>
+  ${veLech()}
   <div class="thanhcc">
     <input class="tim" id="tim" placeholder="Tìm mã, tên, khách hàng, địa chỉ…" value="${esc(S.loc.q)}">
     <select class="loc" id="locDT"><option value="">Mọi đối tác</option>${S.dm.doiTac.map(d => `<option value="${esc(d.ma)}" ${S.loc.dt === d.ma ? 'selected' : ''}>${esc(d.ma)} - ${esc(d.ten)}</option>`).join('')}</select>
@@ -569,6 +579,7 @@ function veDanhMuc() {
   const tim = $('#tim');
   tim.oninput = () => { S.loc.q = tim.value; clearTimeout(tim._h); tim._h = setTimeout(() => { veDanhMuc(); const t = $('#tim'); t.focus(); t.setSelectionRange(t.value.length, t.value.length); }, 250); };
   $('#locDT').onchange = e => { S.loc.dt = e.target.value; veDanhMuc(); };
+  ganLech($('#app'));
   if ($('#locTien')) $('#locTien').onchange = e => { S.loc.tien = e.target.value; veDanhMuc(); };
   $('#app thead').onclick = e => { const k = e.target.closest('th')?.dataset.k; if (!k || k === 'ho_so') return; S.sapXep = S.sapXep && S.sapXep[0] === k ? (S.sapXep[1] > 0 ? [k, -1] : null) : [k, 1]; veDanhMuc(); };
   $('#than').onclick = e => {
@@ -778,6 +789,7 @@ async function veChiTiet() {
   ${viecMo.length ? `<div class="ghichu" style="margin:0 0 14px">${viecMo.map(v => v.tinh_trang === 'loi'
       ? `<div><span class="loi">⚠ Lỗi ${esc(v.loai)} thư mục:</span> ${esc(v.loi)} ${quyenSua() ? `<button class="nut" data-thulai="${v.id}">Thử lại</button> <button class="nut vien" data-boqua="${v.id}" title="Đổi dữ liệu nhưng không đụng tới thư mục">Vẫn đổi, bỏ qua thư mục</button> <button class="nut vien" data-huy="${v.id}">Huỷ lệnh</button>` : ''}</div>`
       : `<div>⏳ Đang chờ ${esc(v.loai)} thư mục${v.may ? ' trên ' + esc(v.may) : ''}…</div>`).join('')}</div>` : ''}
+  ${veLech(c.ma)}
   <div class="luoi">
     <div class="the"><h3>Thông tin</h3>
       ${tr('Mã', `<b>${esc(c.ma)}</b>`)}${tr('Tên ngắn', esc(c.ten_ngan))}${tr('Đối tác', esc(c.doi_tac + ' - ' + c.ten_doi_tac))}
@@ -798,7 +810,7 @@ async function veChiTiet() {
   ${duocSua ? `<div class="thanhcc"><button class="nut" id="ctLuu" disabled>Lưu thay đổi</button><span id="ctTT" style="color:var(--mo);font-size:13px"></span></div>` : (c.da_xong && quyenSua() ? '<div class="ghichu">Công trình đã xong nên bị khoá. Chỉ quản lý sửa được.</div>' : '')}
   ${laQL() ? veTienCT(c, dh, tt) : ''}`;
   if ($('#ctMo')) $('#ctMo').onclick = () => moHoSo(c);
-  if (laQL()) ganTienCT(c, dh);
+  if (laQL()) { ganTienCT(c, dh); ganLech($('#ctThan')); }
   $('#ctThan').querySelectorAll('[data-thulai],[data-huy],[data-boqua]').forEach(b => b.onclick = async () => {
     try {
       if (b.dataset.boqua) await api.boQuaThuMuc(+b.dataset.boqua);
@@ -814,6 +826,33 @@ async function veChiTiet() {
       try { luu.disabled = true; await api.luu(c.ma, cot); S.suaDo = false; thongBao('Đã lưu.'); await taiLai(); } catch (e) { luu.disabled = false; thongBao(e.message); }
     };
   }
+}
+
+/* ----- Thu muc bi keo tay trong Explorer (chi quan ly): bao, bam xac nhan moi cap nhat ----- */
+function veLech(chiMa) {
+  const ds = (S.lech || []).filter(x => !chiMa || x.ma === chiMa);
+  if (!laQL() || !ds.length) return '';
+  const dong = x => {
+    const noi = x.so_noi > 1 ? x.ds_noi.split(' | ') : [x.thu_muc_that];
+    return `<div class="lech-dong"><b><a class="th-ct" data-lechma="${esc(x.ma)}">${esc(x.ma)}</a> ${esc(x.ten_ngan)}</b>
+      ${x.so_noi > 1 ? `<span class="loi">có thư mục ở ${x.so_noi} nơi</span>` : x.trang_thai_that !== x.trang_thai
+        ? `danh mục ghi <span class="tt ${ttLop(x.trang_thai)}">${esc(x.trang_thai)}</span>, thư mục đang nằm ở <span class="tt ${ttLop(x.trang_thai_that)}">${esc(x.trang_thai_that)}</span>`
+        : `<span class="trong">thư mục đổi chỗ hoặc đổi tên</span>`}
+      <div class="lech-duong">Danh mục: ${esc(x.thu_muc_dm)}</div>
+      ${noi.map(d => `<div class="lech-duong">Thực tế: ${esc(d)} ${d === x.thu_muc_dm ? '<span class="trong">(đúng với danh mục, xoá hoặc gộp thư mục kia)</span>' : `<button class="nut nho" data-ghinhan="${esc(x.ma)}" data-duong="${esc(d)}">Cập nhật theo thư mục này</button>`}</div>`).join('')}</div>`;
+  };
+  const mo = chiMa || S.moLech;
+  return `<div class="lech">${chiMa ? '' : `<div class="lech-dau" data-molech>⚠ <b>${ds.length} công trình</b> có thư mục bị kéo hoặc đổi tên tay trong Explorer, khác với danh mục. ${mo ? '▾ Thu gọn' : '▸ Xem'}</div>`}
+    ${mo ? ds.map(dong).join('') + '<div class="trong" style="font-size:12px">Chỉ cập nhật khi chắc là kéo đúng. Kéo nhầm thì kéo thư mục về chỗ cũ, cảnh báo tự hết sau lần quét cây kế tiếp (khoảng 15 phút).</div>' : ''}</div>`;
+}
+function ganLech(goc) {
+  goc.querySelectorAll('[data-molech]').forEach(b => b.onclick = () => { S.moLech = !S.moLech; ve(); });
+  goc.querySelectorAll('[data-lechma]').forEach(a => a.onclick = () => moChiTiet(a.dataset.lechma));
+  goc.querySelectorAll('[data-ghinhan]').forEach(b => b.onclick = async () => {
+    if (!b.dataset.chac) { b.dataset.chac = 1; b.textContent = 'Bấm lại để xác nhận'; return thongBao('Danh mục sẽ ghi theo thư mục này (trạng thái, đường dẫn, tên). Bấm lại để xác nhận.', 4500); }
+    try { b.disabled = true; const tt = await api.ghiNhanThuMuc(b.dataset.ghinhan, b.dataset.duong); thongBao(`Đã cập nhật ${b.dataset.ghinhan} theo thư mục: ${tt}.`); await taiLai(); }
+    catch (e) { b.disabled = false; thongBao(e.message, 5000); }
+  });
 }
 
 /* ----- Tien cua 1 cong trinh (chi quan ly): cac khoan + tung lan thu ----- */
