@@ -147,7 +147,7 @@ a.hoso{color:var(--xanh2);text-decoration:underline;cursor:pointer}
    - Co file config.js (SUPABASE_URL, SUPABASE_KEY) -> dung du lieu that.
    - Khong co -> che do chay thu (du lieu nap tu DU_LIEU_THU, khong luu).
    ===================================================================== */
-const PHIEN_BAN = '1.11';
+const PHIEN_BAN = '1.12';
 const $ = (s, g = document) => g.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const tien = v => v == null || v === '' ? '' : Number(v).toLocaleString('vi-VN');
@@ -541,7 +541,8 @@ function veDanhMuc() {
   if (!dongChon) S.chon = null;
   // Nut thao tac chi mo khi: co dong dang chon, dong chua bi khoa (hoac la quan ly), khong dang cho thu muc
   const khoaDong = dongChon && dongChon.da_xong && !laQL();
-  const moNut = dongChon && !khoaDong && !dongChon.viec_cho && !laMay() ? '' : 'disabled';
+  // quan ly: nut luon sang, bam khi chua chon / dang cho thi nhac
+  const moNut = laQL() || (dongChon && !khoaDong && !dongChon.viec_cho && !laMay()) ? '' : 'disabled';
   const khoaMay = laMay() ? 'disabled title="Tài khoản máy nội bộ: nút đã khoá"' : '';
   const lyDo = !dongChon ? '' : khoaDong ? '🔒 Công trình đã xong nên bị khoá, chỉ quản lý thao tác được.'
     : dongChon.viec_cho ? '⏳ Đang chờ xử lý thư mục, đợi xong rồi thao tác tiếp.' : '';
@@ -552,8 +553,8 @@ function veDanhMuc() {
     <button class="nut vang" id="bChuyen" ${moNut}>⇄ Chuyển trạng thái</button>
     <button class="nut vien" id="bSua" ${moNut}>✎ Sửa tên / đối tác</button>
     <button class="nut xanhla" id="bBoSung" ${moNut}>+ Bổ sung thư mục</button>` : ''}
-    ${laQL() || laMay() ? `<button class="nut xoa" id="bXoa" ${dongChon && !dongChon.viec_cho && !laMay() ? '' : 'disabled'} title="Xoá công trình tạo nhầm">🗑 Xoá</button>` : ''}
-    <button class="nut vien" id="bXem" ${dongChon && !laMay() ? '' : 'disabled'}>Xem chi tiết</button>${laMay() ? ' <span class="lydo">🔒 Tài khoản máy nội bộ: các nút đã khoá, link Mở hồ sơ vẫn dùng được.</span>' : ''}
+    ${laQL() || laMay() ? `<button class="nut xoa" id="bXoa" ${laQL() || (dongChon && !dongChon.viec_cho && !laMay()) ? '' : 'disabled'} title="Xoá công trình tạo nhầm">🗑 Xoá</button>` : ''}
+    <button class="nut vien" id="bXem" ${laQL() || (dongChon && !laMay()) ? '' : 'disabled'}>Xem chi tiết</button>${laMay() ? ' <span class="lydo">🔒 Tài khoản máy nội bộ: các nút đã khoá, link Mở hồ sơ vẫn dùng được.</span>' : ''}
   </div>
   <div class="thanhcc dangchon">${dongChon
     ? `Đang chọn: <b>${esc(dongChon.ma)}</b> ${esc(dongChon.ten_ngan)} <span class="tt ${ttLop(dongChon.trang_thai)}">${esc(dongChon.trang_thai)}</span>
@@ -592,13 +593,21 @@ function veDanhMuc() {
   $('#than').ondblclick = e => { const tr = e.target.closest('tr.dong'); if (tr) moChiTiet(tr.dataset.ma); };
   if (sua) {
     $('#bTao').onclick = hopTao;
-    $('#bChuyen').onclick = () => hopChuyen(S.chon);
-    $('#bSua').onclick = () => hopSuaTen(S.chon);
-    $('#bBoSung').onclick = () => hopBoSung(S.chon);
+    $('#bChuyen').onclick = () => canChon() && hopChuyen(S.chon);
+    $('#bSua').onclick = () => canChon() && hopSuaTen(S.chon);
+    $('#bBoSung').onclick = () => canChon() && hopBoSung(S.chon);
   }
-  if ($('#bXem')) $('#bXem').onclick = () => moChiTiet(S.chon);
-  if ($('#bXoa')) $('#bXoa').onclick = () => hopXoa(S.chon);
+  if ($('#bXem')) $('#bXem').onclick = () => canChon(true) && moChiTiet(S.chon);
+  if ($('#bXoa')) $('#bXoa').onclick = () => canChon() && hopXoa(S.chon);
   const bBo = $('#bBoChon'); if (bBo) bBo.onclick = () => { S.chon = null; veDanhMuc(); };
+}
+
+// nut can 1 cong trinh: chua chon hoac dang cho thu muc thi nhac, khong chay
+function canChon(chiXem) {
+  const c = S.ds.find(x => x.ma === S.chon);
+  if (!c) { thongBao('Bấm chọn một công trình trong bảng trước.'); return false; }
+  if (!chiXem && c.viec_cho) { thongBao('Công trình đang chờ xử lý thư mục, đợi xong rồi thao tác tiếp.'); return false; }
+  return true;
 }
 
 function moChiTiet(ma) { S.chiTiet = ma; S.chon = ma; S.trang = 'chitiet'; ve(); }
