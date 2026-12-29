@@ -135,6 +135,10 @@ a.hoso{color:var(--xanh2);text-decoration:underline;cursor:pointer}
 .lech-dong{border-top:1px dashed #F0C36D;padding:7px 0}
 .lech-dong:first-of-type{border-top:0}
 .lech-duong{font-size:12.5px;color:#555;margin-top:3px;word-break:break-all}
+.ls td{vertical-align:top}
+.ls-ct{font-size:12.5px;color:#444;word-break:break-word}
+.ls-nhom{font-size:12px;padding:1px 6px;border-radius:8px;white-space:nowrap;background:#EEF0F3}
+.ls-thu_muc{background:#E6F0FA;color:#1F4E78}.ls-tien{background:#E6F4EA;color:#1E7B34}.ls-cong_trinh{background:#FFF4D6;color:#8A6100}
 .hoso.khoa{opacity:.4;cursor:not-allowed;text-decoration:none}
 </style>
 </head>
@@ -147,7 +151,7 @@ a.hoso{color:var(--xanh2);text-decoration:underline;cursor:pointer}
    - Co file config.js (SUPABASE_URL, SUPABASE_KEY) -> dung du lieu that.
    - Khong co -> che do chay thu (du lieu nap tu DU_LIEU_THU, khong luu).
    ===================================================================== */
-const PHIEN_BAN = '1.12';
+const PHIEN_BAN = '1.13';
 const $ = (s, g = document) => g.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const tien = v => v == null || v === '' ? '' : Number(v).toLocaleString('vi-VN');
@@ -224,6 +228,17 @@ async function apiSupabase(cfg) {
     async themThu(cot) { return loi(await sb.from('thanh_toan').insert(cot).select()); },
     async xoaThu(id) { return loi(await sb.from('thanh_toan').delete().eq('id', id).select()); },
     async lechThuMuc() { const r = await sb.rpc('ds_lech_thu_muc'); return r.error ? [] : r.data; },
+    async lichSu(l) {
+      let q = sb.from('nhat_ky').select('*').order('luc', { ascending: false }).order('id', { ascending: false }).limit(l.so || 500);
+      if (l.ma) q = q.eq('ma', l.ma);
+      if (l.nhom) q = q.eq('nhom', l.nhom);
+      if (l.ai) q = q.ilike('ai', '%' + l.ai + '%');
+      if (l.tu) q = q.gte('luc', l.tu + 'T00:00:00+07:00');
+      if (l.den) q = q.lte('luc', l.den + 'T23:59:59+07:00');
+      if (l.q) { const t = l.q.replace(/[,()*%]/g, ' ').trim(); if (t) q = q.or(`ma.ilike.*${t}*,thao_tac.ilike.*${t}*,chi_tiet.ilike.*${t}*`); }
+      return loi(await q);
+    },
+    async lichSuTu() { const r = await sb.from('nhat_ky').select('luc').order('luc').limit(1); return r.data && r.data[0] ? r.data[0].luc : null; },
     async ghiNhanThuMuc(ma, duong) { return loi(await sb.rpc('ghi_nhan_thu_muc', { p_ma: ma, p_duong: duong })); },
     async viec(ma) { return loi(await sb.from('viec_thu_muc').select('*').eq('ma', ma).order('id', { ascending: false }).limit(20)); },
     async tao(p) { return loi(await sb.rpc('tao_cong_trinh', p)); },
@@ -255,7 +270,8 @@ async function apiSupabase(cfg) {
 /* ----- Che do chay thu: du lieu trong bo nho, may thu muc gia lap ----- */
 function apiChayThu(D) {
   const ct = D.cong_trinh.map(x => ({ ...x }));
-  const dh = D.don_hang.map(x => ({ ...x })), tt = D.thanh_toan.map(x => ({ ...x })), viec = [];
+  const dh = D.don_hang.map(x => ({ ...x })), tt = D.thanh_toan.map(x => ({ ...x })), viec = [], nk = [];
+  const ghiNk = (ma, nhom, thao_tac, chi_tiet) => nk.push({ id: nk.length + 1, luc: new Date().toISOString(), ai: 'Bạn (thử)', ma, nhom, thao_tac, chi_tiet });
   let idViec = 0, nghe = () => {}, vaiTro = 'quan_ly';
   const dm = { trangThai: D.trang_thai, doiTac: D.doi_tac, mau: D.mau_thu_muc };
   const may = [{ may: 'MAY-NHA (giả lập)', lan_cuoi: new Date().toISOString() }];
@@ -285,6 +301,7 @@ function apiChayThu(D) {
   const khoa = c => { const t = dm.trangThai.find(x => x.ten === c.trang_thai); if (t && t.da_xong && vaiTro !== 'quan_ly') throw new Error('Công trình đã xong và bị khoá. Cần quản lý.'); };
   const xepViec = v => {
     v.id = ++idViec; v.tinh_trang = 'cho'; v.tao_luc = new Date().toISOString(); v.tao_boi = 'Bạn'; viec.push(v);
+    ghiNk(v.ma, 'thu_muc', 'Yêu cầu ' + ({ tao: 'tạo', chuyen: 'chuyển', doi_ten: 'đổi tên', bo_sung: 'bổ sung', xoa: 'xoá' }[v.loai] || v.loai) + ' thư mục' + (v.trang_thai_moi ? ' sang ' + v.trang_thai_moi : ''), v.den);
     setTimeout(() => { v.tinh_trang = 'dang_lam'; v.may = may[0].may; nghe(); }, 900);
     setTimeout(() => {
       const c = ct.find(x => x.ma === v.ma);
@@ -331,6 +348,8 @@ function apiChayThu(D) {
     async themThu(cot) { if (vaiTro !== 'quan_ly') throw new Error('Chỉ quản lý'); tt.push({ id: Date.now(), ...cot }); nghe(); },
     async xoaThu(id) { if (vaiTro !== 'quan_ly') throw new Error('Chỉ quản lý'); tt.splice(tt.findIndex(x => x.id === id), 1); nghe(); },
     async lechThuMuc() { return []; },
+    async lichSu(l) { return nk.filter(x => (!l.ma || x.ma === l.ma) && (!l.nhom || x.nhom === l.nhom)).slice().reverse(); },
+    async lichSuTu() { return nk[0] ? nk[0].luc : null; },
     async ghiNhanThuMuc() { throw new Error('Bản chạy thử không có cây thư mục thật'); },
     async viec(ma) { return viec.filter(v => v.ma === ma).slice().reverse(); },
     async tao(p) {
@@ -443,7 +462,7 @@ async function taiLai() {
 }
 
 /* ---------------- Ve giao dien ---------------- */
-const TRANG = [['danhmuc', 'DANH MỤC'], ['chitiet', 'CHI TIẾT'], ['thumuc', 'THƯ MỤC'], ['tonghop', 'TỔNG HỢP'], ['huongdan', 'HƯỚNG DẪN']];
+const TRANG = [['danhmuc', 'DANH MỤC'], ['chitiet', 'CHI TIẾT'], ['thumuc', 'THƯ MỤC'], ['tonghop', 'TỔNG HỢP'], ['lichsu', 'LỊCH SỬ'], ['huongdan', 'HƯỚNG DẪN']];
 const tenVaiTro = { quan_ly: 'Quản lý', nhap_lieu: 'Nhập liệu', xem: 'Chỉ xem', may: 'Máy nội bộ (chỉ xem, đã khoá nút)' };
 
 function khungApp() {
@@ -477,7 +496,7 @@ function ve() {
     S.suaDo = false; S.canhBao = false; S.trang = b.dataset.t; ve();
   };
   veMay();
-  (({ danhmuc: veDanhMuc, chitiet: veChiTiet, thumuc: veThuMuc, tonghop: veTongHop, huongdan: veHuongDan })[S.trang] || veDanhMuc)();
+  (({ danhmuc: veDanhMuc, chitiet: veChiTiet, thumuc: veThuMuc, tonghop: veTongHop, lichsu: veLichSu, huongdan: veHuongDan })[S.trang] || veDanhMuc)();
 }
 
 function ttLop(ten) { const t = S.dm.trangThai.find(x => x.ten === ten); return 'tt-' + (t ? t.thu_tu - 1 : 3); }
@@ -817,7 +836,9 @@ async function veChiTiet() {
     </div>
   </div>
   ${duocSua ? `<div class="thanhcc"><button class="nut" id="ctLuu" disabled>Lưu thay đổi</button><span id="ctTT" style="color:var(--mo);font-size:13px"></span></div>` : (c.da_xong && quyenSua() ? '<div class="ghichu">Công trình đã xong nên bị khoá. Chỉ quản lý sửa được.</div>' : '')}
-  ${laQL() ? veTienCT(c, dh, tt) : ''}`;
+  ${laQL() ? veTienCT(c, dh, tt) : ''}
+  <div class="the" style="margin-bottom:14px"><h3>Lịch sử công trình <span class="trong" style="font-weight:normal">· 30 thao tác gần nhất, xem hết ở trang LỊCH SỬ</span></h3><div id="ctLS" class="trong" style="padding:8px">Đang tải…</div></div>`;
+  api.lichSu({ ma: c.ma, so: 30 }).then(ls => { const k = $('#ctLS'); if (k && S.trang === 'chitiet') { k.className = ''; k.innerHTML = bangLS(ls, false); } }).catch(() => {});
   if ($('#ctMo')) $('#ctMo').onclick = () => moHoSo(c);
   if (laQL()) { ganTienCT(c, dh); ganLech($('#ctThan')); }
   $('#ctThan').querySelectorAll('[data-thulai],[data-huy],[data-boqua]').forEach(b => b.onclick = async () => {
@@ -993,6 +1014,39 @@ function veTongHop() {
   };
 }
 
+/* ----- LICH SU: tra cuu thao tac (tien chi quan ly thay, chan o may chu) ----- */
+const NHOM_LS = { cong_trinh: 'Công trình', thu_muc: 'Thư mục', tien: 'Tiền' };
+const gioVN = v => { if (!v) return ''; const d = new Date(v); const p = n => String(n).padStart(2, '0'); return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`; };
+const bangLS = (ds, coMa) => `<table class="th-bang ls"><thead><tr><th>Lúc</th><th>Người</th>${coMa ? '<th>Mã</th>' : ''}<th>Nhóm</th><th>Thao tác</th><th>Chi tiết</th></tr></thead><tbody>
+  ${ds.map(x => `<tr><td style="white-space:nowrap">${gioVN(x.luc)}</td><td>${esc(x.ai)}</td>${coMa ? `<td>${x.ma && S.ds.some(c => c.ma === x.ma) ? `<a class="th-ct" data-ma="${esc(x.ma)}">${esc(x.ma)}</a>` : esc(x.ma || '')}</td>` : ''}
+    <td><span class="ls-nhom ls-${esc(x.nhom)}">${esc(NHOM_LS[x.nhom] || x.nhom)}</span></td><td>${esc(x.thao_tac)}</td><td class="ls-ct">${esc(x.chi_tiet || '')}</td></tr>`).join('')
+    || `<tr><td colspan="${coMa ? 6 : 5}" class="trong">Chưa có thao tác nào${coMa ? ' khớp bộ lọc' : ''}.</td></tr>`}</tbody></table>`;
+
+async function veLichSu() {
+  const l = S.locLS ||= { q: '', nhom: '', ai: '', tu: '', den: '' };
+  $('#app').innerHTML = `<div id="ls">
+  <div class="thanhcc">
+    <input id="lsQ" class="tim" placeholder="Tìm mã, thao tác, nội dung…" value="${esc(l.q)}">
+    <select class="loc" id="lsNhom"><option value="">Mọi nhóm</option>${Object.entries(NHOM_LS).filter(([k]) => k !== 'tien' || laQL()).map(([k, t]) => `<option value="${k}" ${l.nhom === k ? 'selected' : ''}>${t}</option>`).join('')}</select>
+    <input id="lsAi" placeholder="Người làm" value="${esc(l.ai)}" style="width:130px">
+    Từ <input id="lsTu" type="date" value="${esc(l.tu)}"> đến <input id="lsDen" type="date" value="${esc(l.den)}">
+    <button class="nut" id="lsLoc">Lọc</button> <button class="nut vien" id="lsXoa">Bỏ lọc</button>
+  </div>
+  <div class="trong" id="lsTT" style="font-size:12.5px;margin:-4px 0 8px">Đang tải…</div>
+  <div class="the" id="lsBang"></div></div>`;
+  const doc = () => { l.q = $('#lsQ').value.trim(); l.nhom = $('#lsNhom').value; l.ai = $('#lsAi').value.trim(); l.tu = $('#lsTu').value; l.den = $('#lsDen').value; };
+  $('#lsLoc').onclick = () => { doc(); veLichSu(); };
+  $('#lsXoa').onclick = () => { S.locLS = null; veLichSu(); };
+  $('#ls').onkeydown = e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { doc(); veLichSu(); } };
+  $('#lsBang').onclick = e => { const a = e.target.closest('.th-ct'); if (a) moChiTiet(a.dataset.ma); };
+  try {
+    const [ds, tu] = await Promise.all([api.lichSu(l), api.lichSuTu()]);
+    if (S.trang !== 'lichsu') return;
+    $('#lsBang').innerHTML = bangLS(ds, true);
+    $('#lsTT').textContent = `${ds.length >= 500 ? 'Hiện 500 thao tác gần nhất' : ds.length + ' thao tác'} · lịch sử ghi từ ${tu ? gioVN(tu) : '—'}${laQL() ? '' : ' · phần tiền chỉ tài khoản quản lý xem được'}`;
+  } catch (e) { $('#lsTT').textContent = 'Không tải được lịch sử: ' + e.message; }
+}
+
 /* ----- Cac trang khac ----- */
 function veDotSau() {
   const ten = { tonghop: 'Tổng hợp (đợt 2)', donhang: 'Đơn hàng (đợt 3, phần công nợ)', thanhtoan: 'Thanh toán (đợt 3, phần công nợ)' }[S.trang];
@@ -1010,6 +1064,7 @@ function veHuongDan() {
     <li><b>Chuyển trạng thái, sửa tên, bổ sung thư mục:</b> bấm chọn 1 dòng rồi bấm nút tương ứng. Thư mục được chuyển hoặc đổi tên tự động. Nếu có file đang mở, app báo lỗi và giữ nguyên; đóng file rồi bấm Thử lại ở trang CHI TIẾT.</li>
     <li><b>Mở hồ sơ:</b> trên máy tính đã cài app thư mục, bấm "Mở hồ sơ" để mở thư mục. Trên điện thoại, bấm sẽ chép đường dẫn.</li>
     <li><b>Tiền (chỉ quản lý):</b> vào CHI TIẾT công trình, thêm các khoản (báo giá, hợp đồng, phát sinh) và ghi từng lần thu. DANH MỤC và TỔNG HỢP tự cộng Giá trị HĐ, Đã thu, Còn phải thu. Tài khoản khác không thấy tiền.</li>
+    <li><b>Lịch sử:</b> trang LỊCH SỬ ghi lại mọi thao tác (tạo, sửa, chuyển, xoá, thư mục, tiền): ai làm, lúc nào, trên công trình nào. Lọc theo mã, nhóm, người, ngày. Phần tiền chỉ tài khoản quản lý xem được.</li>
     <li><b>Thư mục:</b> trang THƯ MỤC hiện cây thư mục gốc (Attachments) như Explorer. Bấm ▸ để bung, bấm tên để mở thẳng thư mục đó trên máy này, gõ ô tìm để tìm theo tên. Cây do app thư mục trên máy gửi lên, tự cập nhật khoảng 15 phút một lần.</li>
     <li><b>Chi tiết:</b> bấm đúp một dòng hoặc nút "Xem chi tiết". Sửa khách hàng, điện thoại, địa chỉ, hạn, ghi chú rồi bấm Lưu.</li>
     <li><b>Xoá công trình tạo nhầm:</b> chỉ quản lý. Chọn dòng, bấm "🗑 Xoá", gõ lại mã. Thư mục hồ sơ được chuyển vào 99_TAM - CHO PHAN LOAI\\DA XOA chứ không xoá hẳn. Công trình đã có đơn hàng thì không xoá được.</li>
