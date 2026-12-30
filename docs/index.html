@@ -52,6 +52,10 @@ tr.nhom td{background:#E9EEF4;font-weight:600;color:var(--xanh);cursor:pointer}
 .tt-0{background:var(--vang);color:var(--vangd)}.tt-1{background:#DCEBFA;color:var(--xanh)}
 .tt-2{background:var(--xanhla);color:var(--xanhlad)}.tt-3{background:var(--xam);color:var(--mo)}
 .cho{color:#8a6a00;font-size:12px}.loi{color:var(--do);font-size:12px;font-weight:600}
+/* DANH MUC co cot tien: thu gon de vua man hinh laptop */
+.dmtien td,.dmtien th{padding-left:6px;padding-right:6px}
+.dmtien td{font-size:13px;max-width:200px}.dmtien td:nth-child(3){max-width:140px}.dmtien td:nth-child(6){max-width:120px}
+.dmtien th.so{text-align:right}
 a.hoso{color:var(--xanh2);text-decoration:underline;cursor:pointer}
 .trong{color:#99A}
 /* the chi tiet */
@@ -168,7 +172,7 @@ td.xuong{white-space:normal;min-width:150px}td.tenmon{white-space:normal;min-wid
    - Co file config.js (SUPABASE_URL, SUPABASE_KEY) -> dung du lieu that.
    - Khong co -> che do chay thu (du lieu nap tu DU_LIEU_THU, khong luu).
    ===================================================================== */
-const PHIEN_BAN = '1.14';
+const PHIEN_BAN = '1.15';
 const $ = (s, g = document) => g.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const tien = v => v == null || v === '' ? '' : Number(v).toLocaleString('vi-VN');
@@ -308,7 +312,7 @@ function apiChayThu(D) {
     const da = ds.length ? ds.reduce((s, x) => s + (Number(x.da_thu) || 0), 0) : (Number(d.da_thu_goc ?? d.da_thu) || 0);
     if (d.da_thu_goc == null) d.da_thu_goc = ds.length ? 0 : (Number(d.da_thu) || 0);
     const con = tong == null ? null : tong - da;
-    return { ...d, tong_hd: gop(d.gia_tri_truoc_vat) ?? (d.gia_tri_qt == null ? tong : null), tong_qt: gop(d.gia_tri_qt), tong_cong: tong, da_thu: da, con_phai_thu: con, tinh_trang: tong == null ? 'Chưa có giá' : con <= 0 ? 'Đã thu đủ' : da === 0 ? 'Chưa thu' : 'Còn nợ' };
+    return { ...d, tong_hd: gop(d.gia_tri_truoc_vat) ?? (d.gia_tri_qt == null ? tong : null), tong_qt: gop(d.gia_tri_qt), tong_cong: tong, tien_hang: tong == null ? null : Number(d.gia_tri_qt ?? d.gia_tri_truoc_vat ?? tong), da_thu: da, con_phai_thu: con, tinh_trang: tong == null ? 'Chưa có giá' : con <= 0 ? 'Đã thu đủ' : da === 0 ? 'Chưa thu' : 'Còn nợ' };
   };
   const tinh = c => {
     const t = dm.trangThai.find(x => x.ten === c.trang_thai) || {};
@@ -320,7 +324,7 @@ function apiChayThu(D) {
     const dangXoa = viec.some(v => v.ma === c.ma && v.loai === 'xoa' && ['cho', 'dang_lam', 'loi'].includes(v.tinh_trang));
     return { ...c, ten_thu_muc: `${c.ma}_${c.doi_tac}_${c.ten_ngan}`, duong_dan: c.thu_muc || thuMucDuKien(c.ma, c.doi_tac, c.ten_ngan, c.trang_thai),
       ten_doi_tac: d.ten, da_xong: t.da_xong, thu_tu_tt: t.thu_tu,
-      gia_tri_hd: dsDh.length && sum('tong_cong') ? sum('tong_cong') : null, da_thu: sum('da_thu') || null,
+      gia_tri_hd: dsDh.length && sum('tong_cong') ? sum('tong_cong') : null, tien_hang: sum('tien_hang') || null, tien_vat: dsDh.length && sum('tong_cong') ? sum('tong_cong') - sum('tien_hang') : null, da_thu: sum('da_thu') || null,
       con_lai: dsDh.length && sum('tong_cong') ? sum('con_phai_thu') : null, viec_cho: cho, loi_thu_muc: loiV ? loiV.loi : null, dang_xoa: dangXoa };
   };
   const kiemQuyen = () => { if (!['quan_ly', 'nhap_lieu'].includes(vaiTro)) throw new Error('Bạn không có quyền'); };
@@ -551,7 +555,7 @@ function maMoi() {
 
 /* ----- DANH MUC ----- */
 // cot tien chi hien voi quan ly
-const COT_TIEN = [['gia_tri_hd', 'Giá trị HĐ', 'an-dt so'], ['da_thu', 'Đã thu', 'an-dt so'], ['con_lai', 'Còn phải thu', 'an-dt so'], ['tt_tien', 'Tình trạng tiền', 'an-dt']];
+const COT_TIEN = [['tien_hang', 'Tổng tiền<br>đơn hàng', 'an-dt so'], ['tien_vat', 'VAT', 'an-dt so'], ['gia_tri_hd', 'Tổng cộng', 'an-dt so'], ['da_thu', 'Đã thu', 'an-dt so'], ['con_lai', 'Còn<br>phải thu', 'an-dt so'], ['tt_tien', 'Tình trạng<br>tiền', 'an-dt']];
 const cotDM = () => [
   ['ma', 'Mã'], ['ten_ngan', 'Tên ngắn'], ['doi_tac', 'Đối tác'], ['trang_thai', 'Trạng thái'], ['ho_so', 'Hồ sơ'],
   ['khach_hang', 'Khách hàng', 'an-dt'], ...(laQL() ? COT_TIEN : [])];
@@ -577,7 +581,7 @@ function oDong(c) {
     <td title="${esc(c.ten_doi_tac)}">${esc(c.doi_tac)}<span class="an-dt"> - ${esc(c.ten_doi_tac)}</span></td>
     <td><span class="tt ${ttLop(c.trang_thai)}">${esc(c.trang_thai)}</span></td>
     <td>${hs}</td><td class="an-dt">${esc(c.khach_hang)}</td>
-    ${laQL() ? `<td class="an-dt so">${c.gia_tri_hd == null ? '<span class="trong">—</span>' : tien(c.gia_tri_hd)}</td>
+    ${laQL() ? `${['tien_hang', 'tien_vat', 'gia_tri_hd'].map(k => `<td class="an-dt so">${c[k] == null ? '<span class="trong">—</span>' : tien(c[k])}</td>`).join('')}
     <td class="an-dt so">${c.da_thu == null ? '<span class="trong">—</span>' : tien(c.da_thu)}</td>
     <td class="an-dt so ${Number(c.con_lai) > 0 ? 'do' : ''}">${c.con_lai == null ? '<span class="trong">—</span>' : tien(c.con_lai)}</td>
     <td class="an-dt"><span class="ttt ttt-${TT_TIEN.indexOf(ttTien(c))}">${ttTien(c)}</span></td>` : ''}</tr>`;
@@ -586,7 +590,7 @@ function oDong(c) {
 function veDanhMuc() {
   const dem = t => S.ds.filter(c => c.trang_thai === t).length;
   const ds = locDs();
-  if (S.sapXep) { const [k, h] = S.sapXep, g = c => k === 'tt_tien' ? ttTien(c) : ['gia_tri_hd', 'da_thu', 'con_lai'].includes(k) ? Number(c[k] ?? -1e15) : (c[k] ?? ''); ds.sort((a, b) => (g(a) > g(b) ? 1 : g(a) < g(b) ? -1 : 0) * h); }
+  if (S.sapXep) { const [k, h] = S.sapXep, g = c => k === 'tt_tien' ? ttTien(c) : ['tien_hang', 'tien_vat', 'gia_tri_hd', 'da_thu', 'con_lai'].includes(k) ? Number(c[k] ?? -1e15) : (c[k] ?? ''); ds.sort((a, b) => (g(a) > g(b) ? 1 : g(a) < g(b) ? -1 : 0) * h); }
   const COT = cotDM(), nCot = COT.length;
   const mo = ds.filter(c => !c.da_xong), xong = ds.filter(c => c.da_xong);
   const theoNam = {};
@@ -634,10 +638,10 @@ function veDanhMuc() {
     ${laQL() ? `<select class="loc" id="locTien"><option value="">Mọi tình trạng tiền</option>${TT_TIEN.map(t => `<option ${S.loc.tien === t ? 'selected' : ''}>${t}</option>`).join('')}</select>` : ''}
     <span style="color:var(--mo);font-size:13px">${ds.length} công trình</span>
   </div>
-  <div class="khung"><table><thead><tr>${COT.map(([k, t, l]) => `<th class="${l || ''}" data-k="${k}">${t}${S.sapXep && S.sapXep[0] === k ? (S.sapXep[1] > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('')}</tr></thead>
-  <tbody id="than">${than || '<tr><td colspan="${nCot}" class="trong" style="padding:20px">Không có công trình nào khớp bộ lọc.</td></tr>'}</tbody>
+  <div class="khung ${laQL() ? 'dmtien' : ''}"><table><thead><tr>${COT.map(([k, t, l]) => `<th class="${l || ''}" data-k="${k}">${t}${S.sapXep && S.sapXep[0] === k ? (S.sapXep[1] > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('')}</tr></thead>
+  <tbody id="than">${than || `<tr><td colspan="${nCot}" class="trong" style="padding:20px">Không có công trình nào khớp bộ lọc.</td></tr>`}</tbody>
   ${laQL() && ds.length ? (() => { const cong = k => ds.reduce((s, c) => s + (Number(c[k]) || 0), 0); return `<tfoot><tr class="dongtong"><td colspan="6">Cộng ${ds.length} công trình đang lọc</td>
-    <td class="an-dt so">${tien(cong('gia_tri_hd'))}</td><td class="an-dt so">${tien(cong('da_thu'))}</td><td class="an-dt so do">${tien(cong('con_lai'))}</td><td></td></tr></tfoot>`; })() : ''}</table></div>`;
+    ${['tien_hang', 'tien_vat', 'gia_tri_hd', 'da_thu'].map(k => `<td class="an-dt so">${tien(cong(k))}</td>`).join('')}<td class="an-dt so do">${tien(cong('con_lai'))}</td><td></td></tr></tfoot>`; })() : ''}</table></div>`;
 
   $('#app').querySelectorAll('.chip[data-tt]').forEach(c => c.onclick = () => { S.loc.tt = c.dataset.tt; S.moNam = {}; veDanhMuc(); });
   const tim = $('#tim');
@@ -1357,7 +1361,7 @@ function veHuongDan() {
     <li><b>Tạo công trình mới:</b> bấm "+ Tạo công trình mới", điền tên, đối tác, trạng thái. App tự cấp mã và máy đang bật app thư mục sẽ tạo thư mục hồ sơ cùng các thư mục con.</li>
     <li><b>Chuyển trạng thái, sửa tên, bổ sung thư mục:</b> bấm chọn 1 dòng rồi bấm nút tương ứng. Thư mục được chuyển hoặc đổi tên tự động. Nếu có file đang mở, app báo lỗi và giữ nguyên; đóng file rồi bấm Thử lại ở trang CHI TIẾT.</li>
     <li><b>Mở hồ sơ:</b> trên máy tính đã cài app thư mục, bấm "Mở hồ sơ" để mở thư mục. Trên điện thoại, bấm sẽ chép đường dẫn.</li>
-    <li><b>Tiền (chỉ quản lý):</b> vào CHI TIẾT công trình. Kéo file báo giá, phụ lục hoặc quyết toán (.xlsx) thả vào phần "Hợp đồng và báo giá", xem lại rồi bấm Lưu: app lấy giá trị và từng món. Có quyết toán thì tiền phải thu tính theo quyết toán. "Hẹn đợt thu" để ghi hạn, "Ghi tiền đã thu" khi nhận tiền. Tài khoản khác không thấy tiền.</li>
+    <li><b>Tiền (chỉ quản lý):</b> vào CHI TIẾT công trình. Kéo file báo giá, phụ lục hoặc quyết toán (.xlsx) thả vào phần "Hợp đồng và báo giá", xem lại rồi bấm Lưu: app lấy giá trị và từng món. Có quyết toán thì tiền phải thu tính theo quyết toán. DANH MỤC tách riêng Tổng tiền đơn hàng, VAT và Tổng cộng. "Hẹn đợt thu" để ghi hạn, "Ghi tiền đã thu" khi nhận tiền. Tài khoản khác không thấy tiền.</li>
     <li><b>Xếp công nợ (chỉ quản lý):</b> trang XẾP CÔNG NỢ hiện từng dòng của bảng theo dõi tay. Bấm gợi ý nếu đúng, hoặc kéo dòng thả sang công trình bên phải. Chưa xếp thì chưa tính vào công trình nào. Xếp nhầm thì vào "Đã xếp" bấm Hoàn tác.</li>
     <li><b>Lịch sử:</b> trang LỊCH SỬ ghi lại mọi thao tác (tạo, sửa, chuyển, xoá, thư mục, tiền): ai làm, lúc nào, trên công trình nào. Lọc theo mã, nhóm, người, ngày. Phần tiền chỉ tài khoản quản lý xem được.</li>
     <li><b>Thư mục:</b> trang THƯ MỤC hiện cây thư mục gốc (Attachments) như Explorer. Bấm ▸ để bung, bấm tên để mở thẳng thư mục đó trên máy này, gõ ô tìm để tìm theo tên. Cây do app thư mục trên máy gửi lên, tự cập nhật khoảng 15 phút một lần.</li>
