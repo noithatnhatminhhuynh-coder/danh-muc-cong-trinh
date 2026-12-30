@@ -172,7 +172,7 @@ td.xuong{white-space:normal;min-width:150px}td.tenmon{white-space:normal;min-wid
    - Co file config.js (SUPABASE_URL, SUPABASE_KEY) -> dung du lieu that.
    - Khong co -> che do chay thu (du lieu nap tu DU_LIEU_THU, khong luu).
    ===================================================================== */
-const PHIEN_BAN = '1.15';
+const PHIEN_BAN = '1.16';
 const $ = (s, g = document) => g.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const tien = v => v == null || v === '' ? '' : Number(v).toLocaleString('vi-VN');
@@ -541,7 +541,10 @@ function ve() {
   $('#nav').onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
     if (S.suaDo && !S.canhBao) { S.canhBao = true; return thongBao('Có thay đổi chưa lưu. Bấm Lưu, hoặc bấm lại lần nữa để bỏ thay đổi.', 4500); }
-    S.suaDo = false; S.canhBao = false; S.trang = b.dataset.t; ve();
+    S.suaDo = false; S.canhBao = false; S.trang = b.dataset.t;
+    // dang chon dong nao o DANH MUC thi CHI TIET mo dung cong trinh do
+    if (S.trang === 'chitiet' && S.chon) S.chiTiet = S.chon;
+    ve();
   };
   veMay();
   (({ danhmuc: veDanhMuc, chitiet: veChiTiet, thumuc: veThuMuc, tonghop: veTongHop, xepno: veXepNo, lichsu: veLichSu, huongdan: veHuongDan })[S.trang] || veDanhMuc)();
@@ -1365,7 +1368,7 @@ function veHuongDan() {
     <li><b>Xếp công nợ (chỉ quản lý):</b> trang XẾP CÔNG NỢ hiện từng dòng của bảng theo dõi tay. Bấm gợi ý nếu đúng, hoặc kéo dòng thả sang công trình bên phải. Chưa xếp thì chưa tính vào công trình nào. Xếp nhầm thì vào "Đã xếp" bấm Hoàn tác.</li>
     <li><b>Lịch sử:</b> trang LỊCH SỬ ghi lại mọi thao tác (tạo, sửa, chuyển, xoá, thư mục, tiền): ai làm, lúc nào, trên công trình nào. Lọc theo mã, nhóm, người, ngày. Phần tiền chỉ tài khoản quản lý xem được.</li>
     <li><b>Thư mục:</b> trang THƯ MỤC hiện cây thư mục gốc (Attachments) như Explorer. Bấm ▸ để bung, bấm tên để mở thẳng thư mục đó trên máy này, gõ ô tìm để tìm theo tên. Cây do app thư mục trên máy gửi lên, tự cập nhật khoảng 15 phút một lần.</li>
-    <li><b>Chi tiết:</b> bấm đúp một dòng hoặc nút "Xem chi tiết". Sửa khách hàng, điện thoại, địa chỉ, hạn, ghi chú rồi bấm Lưu.</li>
+    <li><b>Chi tiết:</b> chọn một dòng ở DANH MỤC rồi bấm sang trang CHI TIẾT, bấm đúp dòng đó, hoặc bấm nút "Xem chi tiết". Sửa khách hàng, điện thoại, địa chỉ, hạn, ghi chú rồi bấm Lưu.</li>
     <li><b>Xoá công trình tạo nhầm:</b> chỉ quản lý. Chọn dòng, bấm "🗑 Xoá", gõ lại mã. Thư mục hồ sơ được chuyển vào 99_TAM - CHO PHAN LOAI\\DA XOA chứ không xoá hẳn. Công trình đã có đơn hàng thì không xoá được.</li>
     <li><b>Khoá:</b> công trình Hoàn thành / Không làm bị khoá, chỉ quản lý sửa hoặc chuyển lại được.</li>
     <li><b>Nhiều người cùng lúc:</b> mọi người cùng mở được, thay đổi của người này hiện ngay trên máy người kia.</li>
