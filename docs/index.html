@@ -160,6 +160,14 @@ td.xuong{white-space:normal;min-width:150px}td.tenmon{white-space:normal;min-wid
 .no-phu{font-size:13px;color:var(--mo)}.no-nut{margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}.no-nut .nut{white-space:normal;text-align:left}
 .no-luuy{font-size:13px;color:#7A5600;background:var(--vang);border-radius:6px;padding:4px 8px;margin-top:5px}
 @media (max-width:900px){.no-luoi{grid-template-columns:1fr}.no-cot{max-height:52vh}}
+.bg-tim{display:grid;grid-template-columns:minmax(0,1fr) 130px 170px;gap:10px;margin-bottom:10px}
+.bg-tim label{display:grid;gap:3px;font-size:13px;color:var(--mo)}.bg-tim input,.bg-tim select{padding:8px 10px;border:1px solid var(--vien);border-radius:7px;font-size:15px;color:var(--chu);width:100%;min-width:0}
+.bg-so{padding:12px;display:grid;gap:12px}.bg-d{display:grid;grid-template-columns:170px minmax(0,1fr) 120px;gap:12px;align-items:center}
+.bg-d b{display:block}.bg-d span{color:var(--mo);font-size:13px}.bg-d .g{text-align:right;font-size:18px;font-weight:700;color:var(--xanh);font-variant-numeric:tabular-nums}
+.bg-t{height:24px;position:relative;background:#F4F7FA;border-radius:4px}.bg-t i{position:absolute;top:8px;height:8px;background:#9CC0E2;border-radius:4px}.bg-t u{position:absolute;top:2px;width:5px;height:20px;background:var(--xanh);border-radius:2px;transform:translateX(-2px)}
+.bg-nap{padding:10px 12px;display:flex;gap:6px 14px;flex-wrap:wrap;align-items:center;font-size:13.5px}.bg-nap.dangtha,.bg-nap .dangtha{background:#DCEBFA}
+.bg-ds td{white-space:normal;vertical-align:top}.bg-ds th{cursor:default}.bg-ds td.so,.bg-ds .kt{white-space:nowrap}
+@media(max-width:700px){.bg-tim{grid-template-columns:1fr 1fr}.bg-tim label:first-child{grid-column:1/-1}.bg-d{grid-template-columns:minmax(0,1fr) auto;gap:4px 10px}.bg-t0{grid-column:1/-1;grid-row:2}}
 .hoso.khoa{opacity:.4;cursor:not-allowed;text-decoration:none}
 </style>
 </head>
@@ -172,7 +180,7 @@ td.xuong{white-space:normal;min-width:150px}td.tenmon{white-space:normal;min-wid
    - Co file config.js (SUPABASE_URL, SUPABASE_KEY) -> dung du lieu that.
    - Khong co -> che do chay thu (du lieu nap tu DU_LIEU_THU, khong luu).
    ===================================================================== */
-const PHIEN_BAN = '1.16';
+const PHIEN_BAN = '1.17';
 const $ = (s, g = document) => g.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const tien = v => v == null || v === '' ? '' : Number(v).toLocaleString('vi-VN');
@@ -254,6 +262,15 @@ async function apiSupabase(cfg) {
       for (let tu = 0; ; tu += 1000) { const r = loi(await sb.from('chi_tiet_khoan').select('*').eq('ma_dh', ma_dh).order('loai').order('thu_tu').range(tu, tu + 999)); ds.push(...r); if (r.length < 1000) return ds; }
     },
     async napChiTiet(p) { return loi(await sb.rpc('nap_chi_tiet', p)); },
+    async bangGia(ma) {
+      const ds = [];
+      for (let tu = 0; ; tu += 1000) {
+        let q = sb.from('bang_gia').select('*').order('doi_tac').order('dong').order('id').range(tu, tu + 999); if (ma) q = q.eq('ma_ct', ma);
+        const r = loi(await q); ds.push(...r); if (r.length < 1000) return ds;
+      }
+    },
+    async bangGiaFile() { return loi(await sb.from('bang_gia_file').select('*')); },
+    async napBangGia(dt, dong, file) { return loi(await sb.rpc('nap_bang_gia', { p_doi_tac: dt, p_dong: dong, p_file: file })); },
     async congNo() { return loi(await sb.from('cong_no_cho').select('*').order('chac', { ascending: false }).order('dong')); },
     async xepCongNo(id, ma, ma_dh) { return loi(await sb.rpc('xep_cong_no', { p_id: id, p_ma: ma, p_ma_dh: ma_dh })); },
     async boCongNo(id, viec) { return loi(await sb.rpc('bo_cong_no', { p_id: id, p_viec: viec })); },
@@ -302,7 +319,7 @@ function apiChayThu(D) {
   const ct = D.cong_trinh.map(x => ({ ...x }));
   const dh = D.don_hang.map(x => ({ ...x })), tt = D.thanh_toan.map(x => ({ ...x })), viec = [], nk = [], mon = [], no = (D.cong_no_cho || []).map(x => ({ ...x }));
   const ghiNk = (ma, nhom, thao_tac, chi_tiet) => nk.push({ id: nk.length + 1, luc: new Date().toISOString(), ai: 'Bạn (thử)', ma, nhom, thao_tac, chi_tiet });
-  let idViec = 0, nghe = () => {}, vaiTro = 'quan_ly';
+  let idViec = 0, nghe = () => {}, vaiTro = 'quan_ly', bg = [], bgFile = [];
   const dm = { trangThai: D.trang_thai, doiTac: D.doi_tac, mau: D.mau_thu_muc };
   const may = [{ may: 'MAY-NHA (giả lập)', lan_cuoi: new Date().toISOString() }];
   const tinhDh = d => {
@@ -386,6 +403,13 @@ function apiChayThu(D) {
       const d = dh.find(x => x.ma_dh === p.p_ma_dh), hd = p.p_loai === 'hop_dong';
       Object.assign(d, hd ? { gia_tri_truoc_vat: p.p_gia_tri, file_hd: p.p_file } : { gia_tri_qt: p.p_gia_tri, file_qt: p.p_file }, { tien_vat_nhap: null });
       if (!hd && p.p_gia_tri_hd != null) d.gia_tri_truoc_vat = p.p_gia_tri_hd; if (p.p_vat != null) d.vat = p.p_vat; nghe(); return p.p_dong.length;
+    },
+    async bangGia(ma) { return vaiTro === 'quan_ly' ? bg.filter(x => !ma || x.ma_ct === ma) : []; },
+    async bangGiaFile() { return vaiTro === 'quan_ly' ? bgFile : []; },
+    async napBangGia(dt, dong, file) {
+      if (vaiTro !== 'quan_ly') throw new Error('Chỉ quản lý nạp được bảng giá');
+      bg = bg.filter(x => x.doi_tac !== dt).concat(dong.map((x, i) => ({ ...x, id: Date.now() + i, doi_tac: dt })));
+      bgFile = bgFile.filter(x => x.doi_tac !== dt).concat({ doi_tac: dt, ten_file: file, so_mon: dong.length, luc: new Date().toISOString(), ai: 'Bạn (thử)' }); return dong.length;
     },
     async congNo() { return no.map(x => ({ ...x })); },
     async xepCongNo(id, ma, ma_dh) {
@@ -509,7 +533,10 @@ async function taiLai() {
 }
 
 /* ---------------- Ve giao dien ---------------- */
-const TRANG = [['danhmuc', 'DANH MỤC'], ['chitiet', 'CHI TIẾT'], ['thumuc', 'THƯ MỤC'], ['tonghop', 'TỔNG HỢP'], ['xepno', 'XẾP CÔNG NỢ'], ['lichsu', 'LỊCH SỬ'], ['huongdan', 'HƯỚNG DẪN']];
+const TRANG = [['danhmuc', 'DANH MỤC'], ['chitiet', 'CHI TIẾT'], ['thumuc', 'THƯ MỤC'], ['tonghop', 'TỔNG HỢP'], ['banggia', 'BẢNG GIÁ'], ['xepno', 'XẾP CÔNG NỢ'], ['lichsu', 'LỊCH SỬ'], ['huongdan', 'HƯỚNG DẪN']];
+const CHI_QL = ['xepno', 'banggia'];
+// bang tinh gia Excel chung: moi doi tac 1 file. Doi tac nao co file thi them ma vao day
+const THU_MUC_TG = '08_TINH GIA THEO DOI TAC', CO_TINH_GIA = ['PA', 'AT', 'TP', 'KL', 'GV'];
 const tenVaiTro = { quan_ly: 'Quản lý', nhap_lieu: 'Nhập liệu', xem: 'Chỉ xem', may: 'Máy nội bộ (chỉ xem, đã khoá nút)' };
 
 function khungApp() {
@@ -536,8 +563,8 @@ function veMay() {
 function ve() {
   khungApp();
   $('#ai').textContent = `${S.toi.ten} · ${tenVaiTro[S.toi.vai_tro]}`;
-  if (S.trang === 'xepno' && !laQL()) S.trang = 'danhmuc';
-  $('#nav').innerHTML = TRANG.filter(([k]) => k !== 'xepno' || laQL()).map(([k, t]) => `<button data-t="${k}" class="${S.trang === k ? 'on' : ''}">${t}</button>`).join('');
+  if (CHI_QL.includes(S.trang) && !laQL()) S.trang = 'danhmuc';
+  $('#nav').innerHTML = TRANG.filter(([k]) => !CHI_QL.includes(k) || laQL()).map(([k, t]) => `<button data-t="${k}" class="${S.trang === k ? 'on' : ''}">${t}</button>`).join('');
   $('#nav').onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
     if (S.suaDo && !S.canhBao) { S.canhBao = true; return thongBao('Có thay đổi chưa lưu. Bấm Lưu, hoặc bấm lại lần nữa để bỏ thay đổi.', 4500); }
@@ -547,7 +574,7 @@ function ve() {
     ve();
   };
   veMay();
-  (({ danhmuc: veDanhMuc, chitiet: veChiTiet, thumuc: veThuMuc, tonghop: veTongHop, xepno: veXepNo, lichsu: veLichSu, huongdan: veHuongDan })[S.trang] || veDanhMuc)();
+  (({ danhmuc: veDanhMuc, chitiet: veChiTiet, thumuc: veThuMuc, tonghop: veTongHop, xepno: veXepNo, banggia: veBangGia, lichsu: veLichSu, huongdan: veHuongDan })[S.trang] || veDanhMuc)();
 }
 
 function ttLop(ten) { const t = S.dm.trangThai.find(x => x.ten === ten); return 'tt-' + (t ? t.thu_tu - 1 : 3); }
@@ -583,7 +610,7 @@ function oDong(c) {
     <td class="ma">${esc(c.ma)}</td><td>${esc(c.ten_ngan)}</td>
     <td title="${esc(c.ten_doi_tac)}">${esc(c.doi_tac)}<span class="an-dt"> - ${esc(c.ten_doi_tac)}</span></td>
     <td><span class="tt ${ttLop(c.trang_thai)}">${esc(c.trang_thai)}</span></td>
-    <td>${hs}</td><td class="an-dt">${esc(c.khach_hang)}</td>
+    <td>${hs} ${c.dang_xoa ? '' : nutTinhGia(c)}</td><td class="an-dt">${esc(c.khach_hang)}</td>
     ${laQL() ? `${['tien_hang', 'tien_vat', 'gia_tri_hd'].map(k => `<td class="an-dt so">${c[k] == null ? '<span class="trong">—</span>' : tien(c[k])}</td>`).join('')}
     <td class="an-dt so">${c.da_thu == null ? '<span class="trong">—</span>' : tien(c.da_thu)}</td>
     <td class="an-dt so ${Number(c.con_lai) > 0 ? 'do' : ''}">${c.con_lai == null ? '<span class="trong">—</span>' : tien(c.con_lai)}</td>
@@ -654,6 +681,7 @@ function veDanhMuc() {
   if ($('#locTien')) $('#locTien').onchange = e => { S.loc.tien = e.target.value; veDanhMuc(); };
   $('#app thead').onclick = e => { const k = e.target.closest('th')?.dataset.k; if (!k || k === 'ho_so') return; S.sapXep = S.sapXep && S.sapXep[0] === k ? (S.sapXep[1] > 0 ? [k, -1] : null) : [k, 1]; veDanhMuc(); };
   $('#than').onclick = e => {
+    const tg = e.target.closest('[data-tg]'); if (tg) return moTinhGia(S.ds.find(c => c.ma === tg.dataset.tg));
     const mo = e.target.closest('[data-mo]'); if (mo) return moHoSo(S.ds.find(c => c.ma === mo.dataset.mo));
     const nh = e.target.closest('tr.nhom'); if (nh) { const n = nh.dataset.nam; S.moNam[n] = !(S.moNam[n] ?? !!coLoc); return veDanhMuc(); }
     const tr = e.target.closest('tr.dong'); if (!tr) return;
@@ -683,6 +711,19 @@ function canChon(chiXem) {
 function moChiTiet(ma) { S.chiTiet = ma; S.chon = ma; S.trang = 'chitiet'; ve(); }
 
 function moHoSo(c) { moDuong(c.duong_dan); }
+
+// nut mo file bang tinh gia Excel cua doi tac. File co gia von nen chi quan ly bam duoc, tai khoan khac thay nut mo di
+function nutTinhGia(c) {
+  const co = CO_TINH_GIA.includes(c.doi_tac), khoa = !laQL() ? 'Nút đã khoá, chỉ quản lý mở được bảng tính giá' : co ? '' : `Đối tác ${c.doi_tac} chưa có file bảng tính giá`;
+  return `<button class="nut vien nho" ${khoa ? 'disabled' : `data-tg="${esc(c.ma)}"`} title="${esc(khoa || `Mở ${c.doi_tac}_Bang tinh gia.xlsx`)}">Tính giá</button>`;
+}
+function moTinhGia(c) {
+  if (!c || !laQL() || !CO_TINH_GIA.includes(c.doi_tac)) return;
+  const win = /Windows/.test(navigator.userAgent);
+  if (win) navigator.clipboard?.writeText(c.ma).catch(() => {});
+  moDuong(`${THU_MUC_TG}\\${c.doi_tac}_Bang tinh gia.xlsx`);
+  if (win) thongBao(`Đang mở bảng tính giá ${c.doi_tac}. Đã chép mã ${c.ma}, dán vào cột Mã dự án.`, 6000);
+}
 
 function moDuong(duong) {
   // App thu muc tren may dang ky giao thuc nhatminh-hoso: de mo dung thu muc tren may do (duong dan tinh tu thu muc goc)
@@ -877,7 +918,7 @@ async function veChiTiet() {
     </div>
     <div class="the"><h3>Trạng thái & hồ sơ</h3>
       ${tr('Trạng thái', `<span class="tt ${ttLop(c.trang_thai)}">${esc(c.trang_thai)}</span>${c.da_xong ? ' 🔒' : ''}`)}
-      ${tr('Hồ sơ', `<a class="hoso" id="ctMo">Mở hồ sơ</a>`)}
+      ${tr('Hồ sơ', `<a class="hoso" id="ctMo">Mở hồ sơ</a> &nbsp; ${nutTinhGia(c)}`)}
       ${tr('Thư mục', `<span style="font-size:12.5px;word-break:break-all;white-space:normal">${esc(c.duong_dan)}</span>`)}
       ${tr('Cấu trúc', esc(c.cau_truc))}${tr('Ngày tạo', ngayVN(c.ngay_tao))}
       ${c.ngay_hoan_thanh ? tr('Ngày hoàn thành', ngayVN(c.ngay_hoan_thanh)) : ''}
@@ -891,6 +932,7 @@ async function veChiTiet() {
   <div class="the" style="margin-bottom:14px"><h3>Lịch sử công trình <span class="trong" style="font-weight:normal">· 30 thao tác gần nhất, xem hết ở trang LỊCH SỬ</span></h3><div id="ctLS" class="trong" style="padding:8px">Đang tải…</div></div>`;
   api.lichSu({ ma: c.ma, so: 30 }).then(ls => { const k = $('#ctLS'); if (k && S.trang === 'chitiet') { k.className = ''; k.innerHTML = bangLS(ls, false); } }).catch(() => {});
   if ($('#ctMo')) $('#ctMo').onclick = () => moHoSo(c);
+  if ($('#ctThan [data-tg]')) $('#ctThan [data-tg]').onclick = () => moTinhGia(c);
   if (laQL()) { ganTienCT(c, dh, tt); ganLech($('#ctThan')); }
   $('#ctThan').querySelectorAll('[data-thulai],[data-huy],[data-boqua]').forEach(b => b.onclick = async () => {
     try {
@@ -969,7 +1011,7 @@ function veTienCT(c, dh, tt) {
       <td style="white-space:nowrap"><button class="nut vien nho" data-xemmon>Xem món</button> <button class="nut nho" data-excel>Lấy từ Excel</button> <button class="nut vien nho" data-suakh>Sửa</button></td></tr>`).join('')
       || '<tr><td colspan="8" class="trong">Chưa có khoản nào.</td></tr>'}
   </tbody></table></div>
-  <div class="thaxuong tha" data-dh=""><button class="nut vien nho" data-themkh>+ Thêm khoản, gõ tay</button> <button class="nut nho" data-excel>+ Thêm khoản từ Excel</button> <span class="trong">hoặc kéo file báo giá .xlsx thả vào đây; thả lên một dòng ở trên thì lấy cho dòng đó</span></div></div>
+  <div class="thaxuong tha" data-dh=""><button class="nut vien nho" data-themkh>+ Thêm khoản, gõ tay</button> <button class="nut nho" data-excel>+ Thêm khoản từ Excel</button> <button class="nut nho" id="ctBG" data-bg style="display:none"></button> <span class="trong">hoặc kéo file báo giá .xlsx thả vào đây; thả lên một dòng ở trên thì lấy cho dòng đó</span></div></div>
   <div class="the" id="monCT" style="margin-bottom:14px;display:none"></div>
   <div class="the" style="margin-bottom:14px"><h3>Các đợt thu</h3>
   <div class="khung" style="border:0;max-height:none"><table class="bangtien"><thead><tr><th>Khoản</th><th>Đợt</th><th class="so">Phải thu</th><th>Hạn thu</th><th class="so">Đã thu</th><th>Ngày thu</th><th>Tình trạng</th><th></th></tr></thead><tbody>
@@ -989,6 +1031,7 @@ function ganTienCT(c, dh, tt) {
     const d = b.dataset;
     if ('xemmon' in d) { const m = khoan(b).ma_dh; S.monDh = S.monDh === m ? null : m; S.monLoai = null; S.moNhom = null; k.querySelectorAll('tr[data-dh]').forEach(t => t.classList.toggle('chonk', t.dataset.dh === S.monDh)); return veMon(dh); }
     if ('excel' in d) return chonFile(f => hopExcel(c, dh, khoan(b), f));
+    if ('bg' in d) return hopExcel(c, dh, null, { name: `Bảng tính giá ${c.doi_tac}` }, trangTuBangGia(k._bg, c.ma));
     if ('suakh' in d) return hopKhoan(c, khoan(b));
     if ('themkh' in d) return hopKhoan(c, null);
     if ('themthu' in d) return hopThu(dh, null, true);
@@ -998,6 +1041,8 @@ function ganTienCT(c, dh, tt) {
     if ('suathu' in d) return hopThu(dh, t, false);
   };
   ganTha(k, (o, f) => hopExcel(c, dh, khoan(o), f));
+  // cong trinh da co mon trong BANG GIA: lay thang, khoi chon file
+  api.bangGia(c.ma).then(ds => { ds = ds.filter(x => !x.bo && x.thanh_tien); if (!ds.length || !document.contains(k)) return; k._bg = ds; $('#ctBG').textContent = `+ Lấy ${ds.length} món từ bảng tính giá`; $('#ctBG').style.display = ''; }).catch(() => {});
   if (dh.some(d => d.ma_dh === S.monDh)) veMon(dh);
 }
 
@@ -1101,7 +1146,7 @@ function hopThu(dh, t, thu) {
 
 /* Lay gia tri va tung mon tu file Excel */
 const taiScript = src => new Promise((ok, hong) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => { s.remove(); hong(new Error('Không tải được bộ đọc Excel, kiểm tra mạng rồi thử lại.')); }; document.head.appendChild(s); });
-async function docExcel(f) {
+async function docExcel(f, chiBangGia) {
   if (/\.xls$/i.test(f.name)) throw new Error('File .xls đời cũ chưa đọc được. Mở bằng Excel, chọn Save As đuôi .xlsx rồi thả lại.');
   if (!/\.xls[xm]$/i.test(f.name)) throw new Error('Chỉ đọc được file Excel đuôi .xlsx.');
   if (f.size > 40e6) throw new Error('File quá nặng (trên 40 MB). Bỏ bớt hình trong file rồi thử lại.');
@@ -1109,14 +1154,28 @@ async function docExcel(f) {
   if (!window.DocExcel) await taiScript('doc-excel.js?v=' + PHIEN_BAN);
   const wb = new ExcelJS.Workbook();
   try { await wb.xlsx.load(await f.arrayBuffer()); } catch (e) { throw new Error('Không mở được file. File có thể đang hỏng, có mật khẩu, hoặc OneDrive chưa tải xong.'); }
-  const r = DocExcel.docFile(DocExcel.tuExcelJS(wb));
+  const luoi = DocExcel.tuExcelJS(wb), bangGia = DocExcel.docBangGia(luoi);
+  if (bangGia || chiBangGia) return { bangGia };
+  const r = DocExcel.docFile(luoi);
   if (!r.chon) throw new Error('Không thấy bảng nào có cột đơn giá và thành tiền trong file này.');
   return r;
 }
 
-async function hopExcel(c, dh, d, file) {
-  thongBao('Đang đọc ' + file.name + '…', 20000);
-  let r; try { r = await docExcel(file); } catch (e) { return thongBao(e.message, 7000); }
+// mon cua 1 cong trinh trong bang tinh gia chung -> cung dang voi 1 trang doc tu file bao gia
+function trangTuBangGia(ds, ma) {
+  const mon = ds.filter(x => x.ma_ct === ma && !x.bo && x.thanh_tien).map(x => ({ dong: x.dong, nhom: x.phong || '', stt: '', ten: x.ten, dien_giai: [x.mo_ta, x.kich_thuoc].filter(Boolean).join(' · '), dvt: x.dvt || '', so_luong: x.khoi_luong, don_gia: x.don_gia, thanh_tien: x.thanh_tien }));
+  if (!mon.length) return null;
+  const k = { trang: 'Mã ' + ma, mon, cong: mon.reduce((s, x) => s + Number(x.thanh_tien), 0), khop: null, nghin: false, coQT: false };
+  return { ds: [k], chon: k };
+}
+
+async function hopExcel(c, dh, d, file, r) {
+  if (!r) {
+    thongBao('Đang đọc ' + file.name + '…', 20000);
+    try { r = await docExcel(file); } catch (e) { return thongBao(e.message, 7000); }
+    // file bang tinh gia chung co nhieu du an: chi lay dung ma cua cong trinh nay
+    if (r.bangGia && !(r = trangTuBangGia(r.bangGia.mon, c.ma))) return thongBao(`Bảng tính giá này không có món nào ghi mã ${c.ma}. Điền mã ở cột Mã dự án rồi lưu file, thử lại.`, 8000);
+  }
   $('#thongbao').classList.remove('hien');
   let k = r.chon;
   const laQT = x => x.coQT || /quyet ?-?toan|\bqt\b/.test(DocExcel.bo(file.name + ' ' + x.trang).replace(/_/g, ' '));
@@ -1192,6 +1251,78 @@ async function hopExcel(c, dh, d, file) {
   f.trang.onchange = doiTrang; f.dv.onchange = () => { f.gt.value = tien(Math.round((k.khop ? k.khop.v : k.cong) * Number(f.dv.value))); xem(); };
   f.dh.onchange = () => { tuChon = true; xem(); }; f.loai.onchange = xem; f.gt.addEventListener('input', () => setTimeout(xem)); f.vat.addEventListener('input', xem);
   doiTrang();
+}
+
+/* ----- BANG GIA: don gia da bao theo doi tac, nap tu cac file bang tinh gia Excel (chi quan ly) ----- */
+const BG_GOI_Y = ['Tủ bếp dưới', 'Tủ bếp trên', 'Tủ áo', 'Giường', 'Tivi', 'Bàn trang điểm', 'Tab đầu giường', 'Ốp', 'Tủ giày', 'Bàn làm việc'];
+async function veBangGia() {
+  if (!S.bg) {
+    $('#app').innerHTML = '<div class="trong">Đang tải…</div>';
+    try { const [ds, file] = await Promise.all([api.bangGia(), api.bangGiaFile()]); S.bg = { file, ds: ds.map(x => ({ ...x, tim: ' ' + DocBo(x.ten).replace(/[^a-z0-9]+/g, ' ') + ' ' })) }; }
+    catch (e) { $('#app').innerHTML = `<div class="ghichu">Không tải được: ${esc(e.message)}</div>`; return; }
+    if (S.trang !== 'banggia') return;
+  }
+  const L = S.locBG ||= { q: 'Tủ bếp dưới', dv: '', dt: '', n: 30 }, dt = CO_TINH_GIA.map(m => [m, (S.dm.doiTac.find(x => x.ma === m) || { ten: m }).ten]);
+  $('#app').innerHTML = `<div class="the" style="margin-bottom:14px"><h3>Nguồn giá <span class="trong" style="font-weight:normal">· chỉ lấy giá báo, không lấy giá vốn · chỉ quản lý thấy</span></h3>
+    <div class="bg-nap tha" id="bgNap">${dt.map(([m, t]) => { const f = S.bg.file.find(x => x.doi_tac === m); return `<span><b>${esc(t)}</b> ${f ? `${f.so_mon} món, nạp ${gioVN(f.luc)}` : '<span class="trong">chưa nạp</span>'}</span>`; }).join('')}
+    <button class="nut nho" id="bgChon">Nạp từ Excel</button><span class="trong">chọn hoặc kéo thả một hay nhiều file trong ${THU_MUC_TG}</span></div></div>
+  ${S.bg.ds.length ? `<div class="bg-tim"><label>Tìm món (gõ có dấu hay không dấu đều được)<input id="bgQ" type="search" autocomplete="off" value="${esc(L.q)}"></label><label>Đơn vị<select id="bgDv"></select></label>
+    <label>Đối tác<select id="bgDt"><option value="">Tất cả</option>${dt.map(([m, t]) => `<option value="${m}" ${L.dt === m ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label></div>
+  <div class="thanhcc" id="bgGoi"></div><div class="the" style="margin-bottom:14px"><h3 id="bgTT"></h3><div class="bg-so" id="bgSo"></div></div>
+  <div class="the"><h3>Từng lần đã báo <span class="trong" style="font-weight:normal" id="bgDem"></span></h3><div class="khung bg-ds" style="border:0;max-height:none"><table><thead><tr><th>Đối tác</th><th>Món</th><th>Kích thước (mm)</th><th class="so">KL</th><th>ĐVT</th><th class="so">Đơn giá báo</th><th>Công trình</th></tr></thead><tbody id="bgDs"></tbody></table></div><div class="thaxuong" id="bgThem"><button class="nut vien nho">Xem thêm</button></div></div>`
+    : '<div class="ghichu">Chưa có giá nào. Bấm “Nạp từ Excel”, chọn cả các file trong thư mục trên rồi bấm Nạp.</div>'}`;
+  $('#bgChon').onclick = () => { const i = document.createElement('input'); i.type = 'file'; i.multiple = true; i.accept = '.xlsx'; i.id = 'fileExcel'; i.style.display = 'none'; document.body.appendChild(i); i.onchange = () => { const f = [...i.files]; i.remove(); hopNapGia(f); }; i.oncancel = () => i.remove(); i.click(); };
+  const nap = $('#bgNap');
+  nap.ondragover = e => { e.preventDefault(); nap.classList.add('dangtha'); }; nap.ondragleave = () => nap.classList.remove('dangtha');
+  nap.ondrop = e => { e.preventDefault(); nap.classList.remove('dangtha'); hopNapGia([...e.dataTransfer.files]); };
+  if (!S.bg.ds.length) return;
+  const giua = a => { const k = a.length >> 1; return a.length % 2 ? a[k] : (a[k - 1] + a[k]) / 2; }, dvi = x => x.dvt || 'khác';
+  const loc = () => {
+    const q = DocBo(L.q).split(/[^a-z0-9]+/).filter(Boolean), c = S.bg.ds.filter(x => Number(x.don_gia) > 0 && q.every((w, i) => x.tim.includes(' ' + w + (i < q.length - 1 ? ' ' : ''))));
+    const dem = {}; c.forEach(x => { dem[dvi(x)] = (dem[dvi(x)] || 0) + 1; });
+    const ds = Object.keys(dem).sort((a, b) => dem[b] - dem[a]); if (!ds.includes(L.dv)) L.dv = ds[0] || '';
+    $('#bgDv').innerHTML = ds.map(k => `<option value="${esc(k)}" ${k === L.dv ? 'selected' : ''}>${esc(k)} (${dem[k]})</option>`).join('') || '<option>không có</option>';
+    const u = c.filter(x => dvi(x) === L.dv), xem = u.filter(x => !L.dt || x.doi_tac === L.dt).sort((a, b) => a.don_gia - b.don_gia), mx = Math.max(1, ...u.map(x => Number(x.don_gia)));
+    $('#bgGoi').innerHTML = BG_GOI_Y.map(g => `<button class="chip ${DocBo(g) === DocBo(L.q) ? 'on' : ''}" data-g="${g}">${g}</button>`).join('');
+    $('#bgTT').innerHTML = `So đơn giá báo${L.q.trim() ? ` “${esc(L.q.trim())}”` : ''} <span class="trong" style="font-weight:normal">${u.length ? `· đồng / ${esc(L.dv)} · số bên phải và vạch đậm là giá ở giữa, thanh nhạt là từ thấp nhất tới cao nhất` : ''}</span>`;
+    $('#bgSo').innerHTML = u.length ? dt.map(([m, t]) => {
+      const a = u.filter(x => x.doi_tac === m).map(x => Number(x.don_gia)).sort((x, y) => x - y), p = v => v / mx * 100;
+      return a.length ? `<div class="bg-d"><div><b>${esc(t)}</b><span>${a.length} lần báo</span></div><div class="bg-t0"><div class="bg-t"><i style="left:${p(a[0])}%;width:${Math.max(p(a[a.length - 1]) - p(a[0]), .6)}%"></i><u style="left:${p(giua(a))}%"></u></div><span>${tien(a[0])} đến ${tien(a[a.length - 1])}</span></div><div class="g">${tien(Math.round(giua(a)))}</div></div>`
+        : `<div class="bg-d"><div><b>${esc(t)}</b><span>chưa báo món này</span></div><div class="bg-t0"><div class="bg-t"></div></div><div class="g">–</div></div>`;
+    }).join('') : '<div class="trong">Không thấy món nào. Thử gõ ngắn hơn, ví dụ “tủ áo”.</div>';
+    $('#bgDem').textContent = `· ${xem.length} dòng, xếp từ thấp tới cao`;
+    $('#bgDs').innerHTML = xem.slice(0, L.n).map(x => `<tr><td class="kt">${esc((dt.find(d => d[0] === x.doi_tac) || ['', x.doi_tac])[1])}</td><td>${esc(x.ten)}${x.bo ? ' <span class="ttt ttt-3">khách bỏ</span>' : ''}<div class="trong nhoc">${esc(x.mo_ta || '')}</div></td><td>${esc(x.kich_thuoc || '')}</td><td class="so">${x.khoi_luong == null ? '' : Number(x.khoi_luong).toLocaleString('vi-VN', { maximumFractionDigits: 2 })}</td><td>${esc(x.dvt || '')}</td><td class="so"><b>${tien(Math.round(x.don_gia))}</b></td><td>${S.ds.some(c => c.ma === x.ma_ct) ? `<a class="th-ct" data-moct="${esc(x.ma_ct)}">${esc(x.ma_ct)}</a> ` : ''}${esc(x.cong_trinh || '')}<div class="trong nhoc">${esc(x.phong || '')}</div></td></tr>`).join('');
+    $('#bgThem').style.display = xem.length > L.n ? '' : 'none';
+  };
+  $('#bgQ').oninput = e => { Object.assign(L, { q: e.target.value, dv: '', n: 30 }); loc(); };
+  $('#bgDv').onchange = e => { L.dv = e.target.value; L.n = 30; loc(); }; $('#bgDt').onchange = e => { L.dt = e.target.value; L.n = 30; loc(); };
+  $('#bgGoi').onclick = e => { const g = e.target.dataset.g; if (!g) return; Object.assign(L, { q: g, dv: '', n: 30 }); $('#bgQ').value = g; loc(); };
+  $('#bgThem').onclick = () => { L.n += 50; loc(); };
+  $('#bgDs').onclick = e => { const m = e.target.closest('[data-moct]'); if (m) moChiTiet(m.dataset.moct); };
+  loc();
+}
+
+async function hopNapGia(files) {
+  if (!files.length) return;
+  thongBao(`Đang đọc ${files.length} file…`, 60000);
+  const kq = [];
+  for (const f of files) {
+    try {
+      const b = (await docExcel(f, true)).bangGia; if (!b) throw new Error('Không phải bảng tính giá theo mẫu chung.');
+      if (!CO_TINH_GIA.includes(b.doi_tac)) throw new Error(`Ô Đối tác ở trang CÀI ĐẶT đang ghi “${b.doi_tac || 'trống'}”.`);
+      if (kq.some(x => x.b && x.b.doi_tac === b.doi_tac)) throw new Error(`Trùng đối tác ${b.doi_tac} với file khác vừa chọn.`);
+      if (!b.mon.length) throw new Error('Chưa có món nào.');
+      kq.push({ f, b });
+    } catch (e) { kq.push({ f, loi: e.message }); }
+  }
+  $('#thongbao').classList.remove('hien');
+  const duoc = kq.filter(x => x.b);
+  if (!duoc.length) return thongBao(kq.map(x => `${x.f.name}: ${x.loi}`).join(' · '), 9000);
+  hop('Nạp bảng giá từ Excel', `<div>Mỗi file thay toàn bộ giá của đối tác đó trên web. File Excel không bị đổi.</div>
+    ${kq.map(x => { const cu = x.b && S.bg.file.find(z => z.doi_tac === x.b.doi_tac); return `<div class="kq ${x.b ? 'kq-ok' : 'kq-xem'}"><b>${esc(x.f.name)}</b><br>${x.b ? `${esc(x.b.doi_tac)}: ${x.b.mon.length} món, tổng giá báo ${tien(Math.round(x.b.mon.reduce((s, m) => s + (m.bo ? 0 : m.thanh_tien || 0), 0)))}${cu ? `, đang có ${cu.so_mon} món` : ''}${x.b.canXem ? `<br>${x.b.canXem} dòng cột Kiểm tra đang báo cần xem lại` : ''}${cu && x.b.mon.length < cu.so_mon * .7 ? '<br><span class="loi">Ít hơn hẳn lần trước. Coi chừng chọn nhầm file cũ.</span>' : ''}` : `Bỏ qua: ${esc(x.loi)}`}</div>`; }).join('')}`, `Nạp ${duoc.length} file`, async () => {
+      try { for (const x of duoc) await api.napBangGia(x.b.doi_tac, x.b.mon, x.f.name); } finally { S.bg = null; }
+      thongBao(`Đã nạp ${duoc.reduce((s, x) => s + x.b.mon.length, 0)} món.`);
+    });
 }
 
 /* ----- XEP CONG NO: tung dong cua bang cong no tay -> dung cong trinh (chi quan ly) ----- */
@@ -1365,6 +1496,8 @@ function veHuongDan() {
     <li><b>Chuyển trạng thái, sửa tên, bổ sung thư mục:</b> bấm chọn 1 dòng rồi bấm nút tương ứng. Thư mục được chuyển hoặc đổi tên tự động. Nếu có file đang mở, app báo lỗi và giữ nguyên; đóng file rồi bấm Thử lại ở trang CHI TIẾT.</li>
     <li><b>Mở hồ sơ:</b> trên máy tính đã cài app thư mục, bấm "Mở hồ sơ" để mở thư mục. Trên điện thoại, bấm sẽ chép đường dẫn.</li>
     <li><b>Tiền (chỉ quản lý):</b> vào CHI TIẾT công trình. Kéo file báo giá, phụ lục hoặc quyết toán (.xlsx) thả vào phần "Hợp đồng và báo giá", xem lại rồi bấm Lưu: app lấy giá trị và từng món. Có quyết toán thì tiền phải thu tính theo quyết toán. DANH MỤC tách riêng Tổng tiền đơn hàng, VAT và Tổng cộng. "Hẹn đợt thu" để ghi hạn, "Ghi tiền đã thu" khi nhận tiền. Tài khoản khác không thấy tiền.</li>
+    <li><b>Tính giá (chỉ quản lý):</b> bấm nút "Tính giá" ở dòng công trình để mở file bảng tính giá của đối tác đó trong Excel. App chép sẵn mã công trình, chỉ việc dán vào cột Mã dự án. Đối tác chưa có file thì nút mờ. Máy phải cài app thư mục.</li>
+    <li><b>Bảng giá (chỉ quản lý):</b> trang BẢNG GIÁ so đơn giá đã báo giữa các đối tác. Sửa file Excel xong thì bấm "Nạp từ Excel" để web có giá mới. Công trình đã có món trong bảng giá thì trong CHI TIẾT có nút lấy các món đó làm giá trị báo giá.</li>
     <li><b>Xếp công nợ (chỉ quản lý):</b> trang XẾP CÔNG NỢ hiện từng dòng của bảng theo dõi tay. Bấm gợi ý nếu đúng, hoặc kéo dòng thả sang công trình bên phải. Chưa xếp thì chưa tính vào công trình nào. Xếp nhầm thì vào "Đã xếp" bấm Hoàn tác.</li>
     <li><b>Lịch sử:</b> trang LỊCH SỬ ghi lại mọi thao tác (tạo, sửa, chuyển, xoá, thư mục, tiền): ai làm, lúc nào, trên công trình nào. Lọc theo mã, nhóm, người, ngày. Phần tiền chỉ tài khoản quản lý xem được.</li>
     <li><b>Thư mục:</b> trang THƯ MỤC hiện cây thư mục gốc (Attachments) như Explorer. Bấm ▸ để bung, bấm tên để mở thẳng thư mục đó trên máy này, gõ ô tìm để tìm theo tên. Cây do app thư mục trên máy gửi lên, tự cập nhật khoảng 15 phút một lần.</li>
