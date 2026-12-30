@@ -165,5 +165,25 @@
     const diem = k => (k.an ? -1e6 : 0) + (k.khop ? 1e4 : 0) + (k.cong ? 1e3 : 0) + (/fail|\bcu\b|copy|tinh gia/.test(bo(k.trang)) ? -500 : 0) + (/quyet toan/.test(bo(k.trang)) ? 300 : 0) + Math.min(k.mon.length, 400);
     return { ds, chon: ds.length ? ds.reduce((a, b) => diem(b) > diem(a) ? b : a) : null };
   }
-  goc.DocExcel = { docFile, docTrang, tuExcelJS, bo, so };
+  /* Bang tinh gia chung (mau 08_TINH GIA THEO DOI TAC): moi mon 1 dong, co cot Ma du an. Chi lay phan bao gia, khong dung toi gia von */
+  const COT_BG = { ma_ct: 'ma du an', cong_trinh: 'cong trinh', phong: 'phong / khu vuc', ten: 'hang muc', mo_ta: 'chi tiet / vat lieu', d: 'dai (mm)', r: 'rong (mm)', c: 'cao (mm)', dvt: 'dvt', khoi_luong: 'khoi luong', don_gia: 'don gia bao', thanh_tien: 'gia bao', bo: 'bo (x)', kt: 'kiem tra' };
+  function docBangGia(luoi) {
+    for (const L of luoi) {
+      const i = L.d.slice(0, 12).findIndex(r => { const x = r.map(bo); return x.includes('ma du an') && x.includes('hang muc') && x.includes('don gia bao'); });
+      if (i < 0) continue;
+      const td = L.d[i].map(bo), v = {}; for (const k in COT_BG) v[k] = td.indexOf(COT_BG[k]);
+      const cd = luoi.find(x => bo(x.ten) === 'cai dat'), o = cd && cd.d.slice(0, 20).find(r => bo(r[0]) === 'doi tac');
+      const mon = []; let canXem = 0;
+      for (let j = i + 1; j < L.d.length; j++) {
+        const r = L.d[j], ten = chu(r[v.ten]); if (!ten) continue;
+        const kt = chu(r[v.kt]), la = bo(r[v.bo]) !== '', kich = ['d', 'r', 'c'].map(k => r[v[k]]).filter(x => x != null && x !== '' && x !== 0).map(chu).join(' × ');
+        if (kt && kt !== 'OK' && !la) canXem++;
+        mon.push({ dong: j + 1, ma_ct: chu(r[v.ma_ct]) || null, cong_trinh: chu(r[v.cong_trinh]) || null, phong: chu(r[v.phong]) || null, ten, mo_ta: chu(r[v.mo_ta]).slice(0, 500) || null, kich_thuoc: kich || null, dvt: chu(r[v.dvt]).toLowerCase() || null, khoi_luong: so(r[v.khoi_luong]), don_gia: so(r[v.don_gia]), thanh_tien: so(r[v.thanh_tien]), bo: la });
+      }
+      return { doi_tac: chu(o && o[2]).toUpperCase(), mon, canXem };
+    }
+    return null;
+  }
+
+  goc.DocExcel = { docBangGia, docFile, docTrang, tuExcelJS, bo, so };
 })(typeof window !== 'undefined' ? window : module.exports);
