@@ -4,25 +4,32 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Danh mục công trình</title>
-<meta name="claude:search" content="Ứng dụng quản lý danh mục công trình nội thất: xem, lọc, tìm công trình, tạo công trình mới với mã tự cấp, chuyển trạng thái và quản lý thư mục hồ sơ. Giao diện bảng màu xanh đậm với các thẻ trạng thái, trang chi tiết từng công trình kèm đơn hàng và thanh toán.">
+<meta name="claude:search" content="Ứng dụng quản lý danh mục công trình nội thất: xem, lọc, tìm công trình, tạo công trình mới với mã tự cấp, chuyển trạng thái và quản lý thư mục hồ sơ. Giao diện bảng màu xanh dương sáng, mỗi đối tác một màu, có thanh phần trăm đã thu, trang chi tiết từng công trình kèm đơn hàng và thanh toán.">
 <style>
-:root{--xanh:#1F4E78;--xanh2:#2E6DA4;--nen:#F4F7FA;--vien:#D5DEE8;--chu:#1B2733;--mo:#5E6C7A;
-  --vang:#FFF4CC;--vangd:#8A6A00;--xanhla:#E3F1E3;--xanhlad:#2D6A2D;--xam:#ECEFF3;--do:#C62828;--dohong:#FDE7E7}
+@font-face{font-family:"Be Vietnam Pro";font-weight:400;font-display:swap;src:url(phong-chu/be-vietnam-pro-vietnamese-400-normal.woff2) format("woff2");unicode-range:U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+306, U+308-309, U+31B, U+323, U+1EA0-1EF9, U+20AB}
+@font-face{font-family:"Be Vietnam Pro";font-weight:400;font-display:swap;src:url(phong-chu/be-vietnam-pro-latin-400-normal.woff2) format("woff2");unicode-range:U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+300-304, U+308-309, U+323, U+1EA0-1EA1, U+1EA4-1EAD, U+1EB8-1EB9, U+1EBE-1EC7, U+1ECC-1ECD, U+1ED0-1ED9, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+2215}
+@font-face{font-family:"Be Vietnam Pro";font-weight:600;font-display:swap;src:url(phong-chu/be-vietnam-pro-vietnamese-600-normal.woff2) format("woff2");unicode-range:U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+306, U+308-309, U+31B, U+323, U+1EA0-1EF9, U+20AB}
+@font-face{font-family:"Be Vietnam Pro";font-weight:600;font-display:swap;src:url(phong-chu/be-vietnam-pro-latin-600-normal.woff2) format("woff2");unicode-range:U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+300-304, U+308-309, U+323, U+1EA0-1EA1, U+1EA4-1EAD, U+1EB8-1EB9, U+1EBE-1EC7, U+1ECC-1ECD, U+1ED0-1ED9, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+2215}
+@font-face{font-family:"Be Vietnam Pro";font-weight:700;font-display:swap;src:url(phong-chu/be-vietnam-pro-vietnamese-700-normal.woff2) format("woff2");unicode-range:U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+306, U+308-309, U+31B, U+323, U+1EA0-1EF9, U+20AB}
+@font-face{font-family:"Be Vietnam Pro";font-weight:700;font-display:swap;src:url(phong-chu/be-vietnam-pro-latin-700-normal.woff2) format("woff2");unicode-range:U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+300-304, U+308-309, U+323, U+1EA0-1EA1, U+1EA4-1EAD, U+1EB8-1EB9, U+1EBE-1EC7, U+1ECC-1ECD, U+1ED0-1ED9, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+2215}
+:root{--xanh:#1E5BD7;--xanh2:#1E5BD7;--nen:#EDF2FB;--vien:#D5DEEE;--chu:#1B2540;--mo:#56627A;
+  --vang:#FFE9A8;--vangd:#6B4A00;--xanhla:#D3F2DC;--xanhlad:#14532D;--xam:#E4E8F0;--do:#C2261B;--dohong:#FDE7E7}
 *{box-sizing:border-box}
-body{margin:0;font:14px/1.45 "Segoe UI",Calibri,system-ui,sans-serif;color:var(--chu);background:var(--nen)}
+body{margin:0;font:14px/1.45 "Be Vietnam Pro","Segoe UI",Calibri,system-ui,sans-serif;color:var(--chu);background:var(--nen)}
 button,input,select,textarea{font:inherit}
 header{background:var(--xanh);color:#fff;padding:10px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-header h1{font-size:17px;margin:0;font-weight:600;letter-spacing:.2px}
+header h1{font-size:20px;margin:0;font-weight:700}
 header .phai{margin-left:auto;display:flex;gap:12px;align-items:center;font-size:13px}
 header .phai button{background:transparent;border:1px solid #ffffff66;color:#fff;border-radius:6px;padding:3px 10px;cursor:pointer}
 .may{display:flex;gap:8px;font-size:12px;opacity:.95}
 .may span::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;background:#9aa}
 .may span.on::before{background:#5BD45B}
-nav{display:flex;gap:6px;padding:10px 16px 0;flex-wrap:wrap;position:sticky;top:0;z-index:6;background:var(--nen);box-shadow:0 3px 0 var(--xanh)}
-nav button{border:1px solid var(--vien);background:#fff;color:var(--xanh);border-radius:8px 8px 0 0;padding:8px 16px;font-weight:600;cursor:pointer}
-nav button.on{background:var(--xanh);color:#fff;border-color:var(--xanh)}
+nav{display:flex;gap:4px;padding:2px 16px 0;flex-wrap:wrap;position:sticky;top:0;z-index:6;background:var(--xanh)}
+nav button{border:0;background:transparent;color:#fff;border-radius:10px 10px 0 0;padding:9px 15px;font-weight:600;cursor:pointer}
+nav button:hover{background:#ffffff26}
+nav button.on{background:var(--nen);color:var(--xanh)}
 nav button small{font-weight:400;opacity:.7}
-main{background:#fff;border-top:3px solid var(--xanh);min-height:70vh;padding:14px 16px 40px}
+main{min-height:70vh;padding:14px 16px 40px}
 .demo{background:var(--vang);color:#5a4500;padding:8px 16px;font-size:13px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .demo select{padding:2px 6px}
 .thanhcc{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
@@ -36,30 +43,40 @@ main{background:#fff;border-top:3px solid var(--xanh);min-height:70vh;padding:14
 .lydo{color:var(--vangd);font-size:13.5px}
 .nut.nho{padding:3px 9px;font-size:12.5px}
 .tim{padding:7px 10px;border:1px solid var(--vien);border-radius:7px;min-width:220px}
-select.loc{padding:7px;border:1px solid var(--vien);border-radius:7px}
-.khung{overflow:auto;border:1px solid var(--vien);border-radius:8px;max-height:calc(100vh - 250px)}
+select.loc{background:#fff;color:var(--chu);padding:7px;border:1px solid var(--vien);border-radius:7px}
+.khung{overflow:auto;background:#fff;border:1px solid var(--vien);border-radius:12px;max-height:calc(100vh - 250px)}
 table{border-collapse:collapse;width:100%}
-th{background:var(--xanh);color:#fff;text-align:left;font-weight:600;padding:7px 9px;position:sticky;top:0;z-index:1;white-space:nowrap;cursor:pointer;user-select:none}
+th{background:#F5F8FE;color:var(--mo);box-shadow:inset 0 -1px 0 var(--vien);text-align:left;font-weight:600;padding:7px 9px;position:sticky;top:0;z-index:1;white-space:nowrap;cursor:pointer;user-select:none}
 td{padding:6px 9px;border-bottom:1px solid #E7ECF1;white-space:nowrap;max-width:260px;overflow:hidden;text-overflow:ellipsis}
 tr.dong{cursor:pointer}
 tr.dong:hover td{background:#F2F7FC}
-tr.dong.chon td{background:#DCEBFA}
+tr.dong.chon td{background:#DCE8FF}
 td.so{text-align:right;font-variant-numeric:tabular-nums}
 td.ma{font-weight:700}
-tr.nhom td{background:#E9EEF4;font-weight:600;color:var(--xanh);cursor:pointer}
+tr.nhom td{background:#E3F4E9;font-weight:600;color:var(--xanh);cursor:pointer}
 .tt{display:inline-block;border-radius:10px;padding:1px 9px;font-size:12.5px;font-weight:600}
-.tt-0{background:var(--vang);color:var(--vangd)}.tt-1{background:#DCEBFA;color:var(--xanh)}
+.tt-0{background:var(--vang);color:var(--vangd)}.tt-1{background:#D6E6FF;color:#123F9C}
 .tt-2{background:var(--xanhla);color:var(--xanhlad)}.tt-3{background:var(--xam);color:var(--mo)}
 .cho{color:#8a6a00;font-size:12px}.loi{color:var(--do);font-size:12px;font-weight:600}
-/* DANH MUC co cot tien: thu gon de vua man hinh laptop */
-.dmtien td,.dmtien th{padding-left:6px;padding-right:6px}
-.dmtien td{font-size:13px;max-width:200px}.dmtien td:nth-child(3){max-width:140px}.dmtien td:nth-child(6){max-width:120px}
-.dmtien th.so{text-align:right}
+/* DANH MUC: bang co mau theo doi tac, trang thai */
+.nut.tao{background:#FFC42E;color:#2B2000}
+.dmnut .nut{display:inline-flex;align-items:center;gap:7px}.dmnut svg{flex:none}
+.nut.vien.xoav{color:var(--do)}.dmphai{margin-left:auto;color:var(--mo);font-size:13px}.dmphai b{color:var(--chu)}
+.dmloc .tim{flex:1 1 180px;min-width:160px}.dmloc select.loc{max-width:170px}
+.lt{border:0;border-radius:20px;padding:7px 13px;font-weight:600;cursor:pointer;white-space:nowrap}
+.lt.on{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--chu)}.lt-mo{background:var(--chu);color:#fff}.lt-tatca{background:#fff;color:var(--chu);border:1px solid var(--vien);padding:6px 12px}
+.bangdm td{max-width:none;padding:7px 10px;font-variant-numeric:tabular-nums}.bangdm th{padding:8px 10px}.bangdm .dongtong td{background:#F5F8FE}
+.bangdm th span[data-k]{cursor:pointer}.bangdm th span[data-k]:hover{color:var(--xanh);text-decoration:underline}
+.ctr{display:flex;gap:10px;align-items:center}.ctr>div{min-width:0;max-width:330px}
+.ctr b,.ctr small{display:block;overflow:hidden;text-overflow:ellipsis}.ctr small{color:var(--mo);font-size:12.5px}
+.odt{flex:none;width:34px;height:34px;border-radius:8px;color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.thu{min-width:130px}.thu div{display:flex;justify-content:space-between;gap:10px;font-size:12.5px}.thu i{display:block;height:7px;margin-top:4px;border-radius:7px;background:#E3E8F2;overflow:hidden}.thu u{display:block;height:7px;background:#E08A00}.thu u.du{background:#15803D}
+.dathu{color:#15803D;font-weight:700}td.con{font-weight:700}td.phu1{color:var(--mo)}
 a.hoso{color:var(--xanh2);text-decoration:underline;cursor:pointer}
 .trong{color:#99A}
 /* the chi tiet */
 .luoi{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:16px;margin-bottom:16px}
-.the{border:1px solid var(--vien);border-radius:8px;overflow:hidden}
+.the{background:#fff;border:1px solid var(--vien);border-radius:12px;overflow:hidden}
 .the h3{margin:0;background:#EEF3F8;color:var(--xanh);font-size:14px;padding:8px 12px}
 .truong{display:grid;grid-template-columns:140px 1fr;border-bottom:1px solid #EEF1F4}
 .truong>div:first-child{background:#F7F9FB;padding:6px 10px;font-weight:600;color:var(--mo)}
@@ -88,11 +105,12 @@ a.hoso{color:var(--xanh2);text-decoration:underline;cursor:pointer}
 .dangnhap{max-width:360px;margin:12vh auto;background:#fff;border-radius:10px;padding:24px;box-shadow:0 4px 20px #0002;display:grid;gap:12px}
 .dangnhap h2{margin:0;color:var(--xanh)}
 .dangnhap input{padding:9px;border:1px solid var(--vien);border-radius:7px}
-.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
-.kpi div{border:1px solid var(--vien);border-radius:8px;padding:10px 12px}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:14px}
+.kpi div{background:#fff;border:1px solid var(--vien);border-radius:8px;padding:10px 12px}
 .kpi b{display:block;font-size:20px;color:var(--xanh)}
 @media (max-width:700px){
   .an-dt{display:none}
+  .ctr>div{max-width:36vw}.bangdm td:last-child{white-space:normal}.dmloc .tim{flex:1 1 100%}.dmloc select.loc{max-width:none}.dmphai{margin-left:0}
   td{max-width:160px}
   nav button{padding:7px 10px}
   .tim{min-width:0;flex:1 1 100%}
@@ -101,7 +119,7 @@ a.hoso{color:var(--xanh2);text-decoration:underline;cursor:pointer}
   .demo{font-size:12px}
   .truong{grid-template-columns:110px 1fr}
 }
-.cay{border:1px solid var(--vien);border-radius:8px;padding:6px 0;max-height:calc(100vh - 230px);overflow:auto;font-size:14px}
+.cay{background:#fff;border:1px solid var(--vien);border-radius:8px;padding:6px 0;max-height:calc(100vh - 230px);overflow:auto;font-size:14px}
 .cay-dong{display:flex;align-items:center;gap:6px;padding:3px 8px;white-space:nowrap}
 .cay-dong:hover{background:#F3F7FB}
 .cay-sang{background:#FFF6D6}
@@ -111,10 +129,12 @@ a.hoso{color:var(--xanh2);text-decoration:underline;cursor:pointer}
 .cay-so,.cay-duong{color:#99A;font-size:12px}
 .cay-duong{overflow:hidden;text-overflow:ellipsis}
 .cay-hien{cursor:pointer;font-size:12px;color:#567;text-decoration:underline}
-.th-luoi{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:12px}
+.th-luoi .the{overflow-x:auto}
+.th-luoi .th-bang{font-size:12.8px}.th-luoi td,.th-luoi th{padding-left:5px;padding-right:5px}.th-luoi td{max-width:210px}
+.th-luoi{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:12px}
 @media (max-width:900px){.th-luoi{grid-template-columns:1fr}}
 .th-bang{width:100%;border-collapse:collapse;font-size:13.5px}
-.th-bang th{background:var(--xanh);color:#fff;font-weight:600;padding:6px 8px;text-align:left;white-space:nowrap}
+.th-bang th{background:#F5F8FE;color:var(--mo);font-weight:600;padding:6px 8px;text-align:left;white-space:nowrap}
 .th-bang td{padding:5px 8px;border-top:1px solid var(--vien)}
 .th-bang .so{text-align:right}
 .th-tong td{font-weight:700;background:#F5F7FA}
@@ -153,7 +173,7 @@ td.xuong{white-space:normal;min-width:150px}td.tenmon{white-space:normal;min-wid
 .kq{border-radius:8px;padding:10px 12px;font-size:13.5px}.kq-ok{background:var(--xanhla);color:#1d5a1d}.kq-xem{background:var(--vang);color:#5a4500}
 .dolech td{background:#FDF0F0}.hop .xacnhan input{width:auto}.hop .khung input{width:auto}
 .no-luoi{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:14px}.no-luoi.mot{grid-template-columns:minmax(0,1fr)}
-.no-cot{overflow:auto;max-height:calc(100vh - 220px);border:1px solid var(--vien);border-radius:8px}
+.no-cot{background:#fff;overflow:auto;max-height:calc(100vh - 220px);border:1px solid var(--vien);border-radius:8px}
 .no-the,.no-ct{padding:9px 12px;border-bottom:1px solid #E7ECF1}.no-the[draggable]{cursor:grab}.no-the.chon{background:#DCEBFA}.no-ct{cursor:pointer}.no-ct:hover{background:#F2F7FC}.no-ct.goiy{background:#F1F8EE}
 .no-dau{display:flex;gap:10px;justify-content:space-between}.no-tien{font-variant-numeric:tabular-nums;white-space:nowrap}
 .no-phu{font-size:13px;color:var(--mo)}.no-nut{margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}.no-nut .nut{white-space:normal;text-align:left}
@@ -179,7 +199,7 @@ td.xuong{white-space:normal;min-width:150px}td.tenmon{white-space:normal;min-wid
    - Co file config.js (SUPABASE_URL, SUPABASE_KEY) -> dung du lieu that.
    - Khong co -> che do chay thu (du lieu nap tu DU_LIEU_THU, khong luu).
    ===================================================================== */
-const PHIEN_BAN = '1.22';
+const PHIEN_BAN = '1.23';
 const $ = (s, g = document) => g.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const tien = v => v == null || v === '' ? '' : Number(v).toLocaleString('vi-VN');
@@ -546,7 +566,7 @@ async function taiLai() {
 }
 
 /* ---------------- Ve giao dien ---------------- */
-const TRANG = [['danhmuc', 'DANH MỤC'], ['chitiet', 'CHI TIẾT'], ['thumuc', 'THƯ MỤC'], ['tonghop', 'TỔNG HỢP'], ['banggia', 'BẢNG GIÁ'], ['xepno', 'XẾP CÔNG NỢ'], ['lichsu', 'LỊCH SỬ'], ['huongdan', 'HƯỚNG DẪN']];
+const TRANG = [['danhmuc', 'Danh mục'], ['chitiet', 'Chi tiết'], ['thumuc', 'Thư mục'], ['tonghop', 'Tổng hợp'], ['banggia', 'Bảng giá'], ['xepno', 'Xếp công nợ'], ['lichsu', 'Lịch sử'], ['huongdan', 'Hướng dẫn']];
 const CHI_QL = ['xepno', 'banggia'];
 // bang tinh gia Excel chung: moi doi tac 1 file. Doi tac nao co file thi them ma vao day
 const THU_MUC_TG = '08_TINH GIA THEO DOI TAC', CO_TINH_GIA = ['PA', 'AT', 'TP', 'KL', 'GV'];
@@ -557,7 +577,7 @@ function khungApp() {
   $('#goc').innerHTML = `
   ${api.that ? '' : `<div class="demo"><b>Bản chạy thử.</b> Dữ liệu lấy từ file v4, mọi thay đổi chỉ nằm trong trình duyệt và mất khi tải lại trang. Thư mục được giả lập.
      <label>Xem với vai trò <select id="vaiTro"><option value="quan_ly">Quản lý</option><option value="nhap_lieu">Nhập liệu</option><option value="xem">Chỉ xem</option><option value="may">Máy nội bộ</option></select></label></div>`}
-  <header><h1>DANH MỤC CÔNG TRÌNH</h1><div class="may" id="may"></div>
+  <header><h1>Danh mục công trình</h1><div class="may" id="may"></div>
     <div class="phai"><span id="ai"></span>${api.that ? '<button id="bThoat">Đăng xuất</button>' : ''}</div></header>
   <nav id="nav"></nav>
   <main id="app"></main>`;
@@ -599,10 +619,15 @@ function maMoi() {
 
 /* ----- DANH MUC ----- */
 // cot tien chi hien voi quan ly
-const COT_TIEN = [['tien_hang', 'Tổng tiền<br>đơn hàng', 'an-dt so'], ['tien_vat', 'VAT', 'an-dt so'], ['gia_tri_hd', 'Tổng cộng', 'an-dt so'], ['da_thu', 'Đã thu', 'an-dt so'], ['con_lai', 'Còn<br>phải thu', 'an-dt so'], ['tt_tien', 'Tình trạng<br>tiền', 'an-dt']];
-const cotDM = () => [
-  ['ma', 'Mã'], ['ten_ngan', 'Tên ngắn'], ['doi_tac', 'Đối tác'], ['trang_thai', 'Trạng thái'], ['ho_so', 'Hồ sơ'],
-  ['khach_hang', 'Khách hàng', 'an-dt'], ...(xemTien() ? COT_TIEN : [])];
+const COT_TIEN = [['tien_hang', 'Tiền hàng', 'an-dt so'], ['tien_vat', 'VAT', 'an-dt so'], ['gia_tri_hd', 'Tổng cộng', 'an-dt so'], ['da_thu', 'Đã thu', 'an-dt'], ['con_lai', 'Còn phải thu', 'an-dt so']];
+const cotDM = () => [['ma', ''], ['trang_thai', 'Trạng thái'], ...(xemTien() ? COT_TIEN : []), ['ho_so', 'Mở']];
+// cot dau gop ma, ten, doi tac, khach: bam tung chu de sap xep
+const COT_GOP = [['ma', 'Mã'], ['ten_ngan', 'Tên'], ['doi_tac', 'Đối tác'], ['khach_hang', 'Khách hàng']];
+const MAU_DT = ['#C2410C', '#6D28D9', '#0E7490', '#475569', '#4D7C0F', '#B45309', '#1D4ED8', '#0F766E', '#7C2D12', '#BE185D'];
+const mauDT = ma => MAU_DT[Math.max(0, S.dm.doiTac.findIndex(d => d.ma === ma)) % MAU_DT.length];
+const HINH = { tao: 'M12 5v14M5 12h14', chuyen: 'M7 7h12l-3-3M17 17H5l3 3', sua: 'M4 20h4L19 9l-4-4L4 16z', bo_sung: 'M3 6h6l2 2h10v11H3z', xoa: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13', xuat: 'M12 4v11M7 11l5 5 5-5M5 20h14' };
+const hinh = k => `<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="${HINH[k]}"/></svg>`;
+const NUT_XUAT = hinh('xuat') + 'Xuất Excel';
 
 function locDs() {
   const q = tenNganChuan(S.loc.q), qt = S.loc.q.trim().toLowerCase();
@@ -620,21 +645,22 @@ function oDong(c) {
   const hs = c.dang_xoa ? `<span class="loi">🗑 đang xoá</span>` : c.viec_cho ? `<span class="cho">⏳ đang xử lý thư mục</span>`
     : c.loi_thu_muc ? `<span class="loi" title="${esc(c.loi_thu_muc)}">⚠ lỗi thư mục</span>`
     : `<a class="hoso" data-mo="${esc(c.ma)}">Mở hồ sơ</a>`;
+  const trong = '<span class="trong">—</span>', du = c.gia_tri_hd != null && Number(c.con_lai) <= 0;
+  const pt = Number(c.gia_tri_hd) > 0 ? Math.max(0, Math.min(100, Math.floor((Number(c.da_thu) || 0) * 100 / Number(c.gia_tri_hd)))) : du ? 100 : 0;
   return `<tr class="dong ${S.chon === c.ma ? 'chon' : ''}" data-ma="${esc(c.ma)}">
-    <td class="ma">${esc(c.ma)}</td><td>${esc(c.ten_ngan)}</td>
-    <td title="${esc(c.ten_doi_tac)}">${esc(c.doi_tac)}<span class="an-dt"> - ${esc(c.ten_doi_tac)}</span></td>
-    <td><span class="tt ${ttLop(c.trang_thai)}">${esc(c.trang_thai)}</span></td>
-    <td>${hs} ${c.dang_xoa ? '' : nutTinhGia(c)}</td><td class="an-dt">${esc(c.khach_hang)}</td>
-    ${xemTien() ? `${['tien_hang', 'tien_vat', 'gia_tri_hd'].map(k => `<td class="an-dt so">${c[k] == null ? '<span class="trong">—</span>' : tien(c[k])}</td>`).join('')}
-    <td class="an-dt so">${c.da_thu == null ? '<span class="trong">—</span>' : tien(c.da_thu)}</td>
-    <td class="an-dt so ${Number(c.con_lai) > 0 ? 'do' : ''}">${c.con_lai == null ? '<span class="trong">—</span>' : tien(c.con_lai)}</td>
-    <td class="an-dt"><span class="ttt ttt-${TT_TIEN.indexOf(ttTien(c))}">${ttTien(c)}</span></td>` : ''}</tr>`;
+    <td><div class="ctr"><span class="odt" style="background:${mauDT(c.doi_tac)}" title="${esc(c.ten_doi_tac)}">${esc(c.doi_tac)}</span><div><b title="${esc(c.ten_ngan)}">${esc(c.ten_ngan)}</b><small>${[c.ma, c.ten_doi_tac, c.khach_hang].filter(Boolean).map(esc).join(' · ')}</small></div></div></td>
+    <td><span class="tt ${ttLop(c.trang_thai)}">${esc(ttNgan(c.trang_thai))}</span></td>
+    ${xemTien() ? `${['tien_hang', 'tien_vat', 'gia_tri_hd'].map((k, i) => `<td class="an-dt so ${['', 'phu1', 'con'][i]}">${c[k] == null ? trong : tien(c[k])}</td>`).join('')}
+    <td class="an-dt">${c.gia_tri_hd == null ? `<span class="trong">${Number(c.da_thu) ? tien(c.da_thu) + ' · ' : ''}Chưa có giá</span>` : `<div class="thu"><div><span>${tien(c.da_thu || 0)}</span><b>${pt}%</b></div><i><u class="${du ? 'du' : ''}" style="width:${pt}%"></u></i></div>`}</td>
+    <td class="an-dt so ${du ? '' : 'do'}">${c.con_lai == null ? trong : du ? `<span class="dathu">${Number(c.con_lai) < 0 ? 'Dư ' + tien(-c.con_lai) : 'Đã đủ'}</span>` : tien(c.con_lai)}</td>` : ''}
+    <td>${hs} ${c.dang_xoa ? '' : nutTinhGia(c)}</td></tr>`;
 }
+const ttNgan = t => String(t).replace(/^Báo giá - c/, 'C');
 
 function veDanhMuc() {
   const ds = locDs();
   if (S.sapXep) { const [k, h] = S.sapXep, g = c => k === 'tt_tien' ? ttTien(c) : ['tien_hang', 'tien_vat', 'gia_tri_hd', 'da_thu', 'con_lai'].includes(k) ? Number(c[k] ?? -1e15) : (c[k] ?? ''); ds.sort((a, b) => (g(a) > g(b) ? 1 : g(a) < g(b) ? -1 : 0) * h); }
-  const COT = cotDM(), nCot = COT.length;
+  const COT = cotDM(), nCot = COT.length, mui = k => S.sapXep && S.sapXep[0] === k ? (S.sapXep[1] > 0 ? ' ▲' : ' ▼') : '';
   const mo = ds.filter(c => !c.da_xong), xong = ds.filter(c => c.da_xong);
   const theoNam = {};
   xong.forEach(c => (theoNam[c.ma.slice(0, 4)] ||= []).push(c));
@@ -657,36 +683,36 @@ function veDanhMuc() {
   const lyDo = !dongChon ? '' : khoaDong ? '🔒 Công trình đã xong nên bị khoá, chỉ quản lý thao tác được.'
     : dongChon.viec_cho ? '⏳ Đang chờ xử lý thư mục, đợi xong rồi thao tác tiếp.' : '';
   $('#app').innerHTML = `
-  <div class="thanhcc">
-    ${sua || laMay() ? `<button class="nut" id="bTao" ${khoaMay}>+ Tạo công trình mới</button>
-    <button class="nut vang" id="bChuyen" ${moNut}>⇄ Chuyển trạng thái</button>
-    <button class="nut vien" id="bSua" ${moNut}>✎ Sửa tên / đối tác</button>
-    <button class="nut xanhla" id="bBoSung" ${moNut}>+ Bổ sung thư mục</button>` : ''}
-    ${laQL() || laMay() ? `<button class="nut xoa" id="bXoa" ${laQL() || (dongChon && !dongChon.viec_cho && !laMay()) ? '' : 'disabled'} title="Xoá công trình tạo nhầm">🗑 Xoá</button>` : ''}
+  <div class="thanhcc dmnut">
+    ${sua || laMay() ? `<button class="nut tao" id="bTao" ${khoaMay}>${hinh('tao')}Tạo công trình mới</button>
+    <button class="nut vien" id="bChuyen" ${moNut}>${hinh('chuyen')}Chuyển trạng thái</button>
+    <button class="nut vien" id="bSua" ${moNut}>${hinh('sua')}Sửa tên / đối tác</button>
+    <button class="nut vien" id="bBoSung" ${moNut}>${hinh('bo_sung')}Bổ sung thư mục</button>` : ''}
+    ${laQL() || laMay() ? `<button class="nut vien xoav" id="bXoa" ${laQL() || (dongChon && !dongChon.viec_cho && !laMay()) ? '' : 'disabled'} title="Xoá công trình tạo nhầm">${hinh('xoa')}Xoá</button>` : ''}
+    <button class="nut vien" id="bXuat" ${khoaMay} title="Tải cả danh mục về máy thành file Excel">${NUT_XUAT}</button>
     ${dongChon && lyDo ? `<span class="lydo">${esc(lyDo)}</span>` : ''}${laMay() ? ' <span class="lydo">🔒 Tài khoản máy nội bộ: các nút đã khoá, link Mở hồ sơ vẫn dùng được.</span>' : ''}
+    <span class="dmphai">${ds.length} công trình · Mã mới: <b>${maMoi()}</b></span>
   </div>
   ${veLech()}
-  <div class="thanhcc">
+  <div class="thanhcc dmloc">
     <input class="tim" id="tim" placeholder="Tìm mã, tên, khách hàng, địa chỉ…" value="${esc(S.loc.q)}">
-    <select class="loc" id="locTT">${[['mo', 'Đang mở'], ...S.dm.trangThai.map(t => [t.ten, t.ten]), ['tatca', 'Tất cả trạng thái']].map(([k, t]) => `<option value="${esc(k)}" ${S.loc.tt === k ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
+    ${[['mo', 'Đang mở', S.ds.filter(c => !c.da_xong).length, 'lt-mo'], ...S.dm.trangThai.map(t => [t.ten, ttNgan(t.ten), S.ds.filter(c => c.trang_thai === t.ten).length, ttLop(t.ten)]), ['tatca', 'Tất cả', S.ds.length, 'lt-tatca']]
+      .map(([k, t, n, l]) => `<button class="lt ${l} ${S.loc.tt === k ? 'on' : ''}" data-loctt="${esc(k)}" aria-pressed="${S.loc.tt === k}">${esc(t)} ${n}</button>`).join('')}
     <select class="loc" id="locDT"><option value="">Mọi đối tác</option>${S.dm.doiTac.map(d => `<option value="${esc(d.ma)}" ${S.loc.dt === d.ma ? 'selected' : ''}>${esc(d.ma)} - ${esc(d.ten)}</option>`).join('')}</select>
     ${xemTien() ? `<select class="loc" id="locTien"><option value="">Mọi tình trạng tiền</option>${TT_TIEN.map(t => `<option ${S.loc.tien === t ? 'selected' : ''}>${t}</option>`).join('')}</select>` : ''}
-    <span style="color:var(--mo);font-size:13px">${ds.length} công trình</span>
-    <span style="color:var(--mo);font-size:13px">· Mã mới: <b>${maMoi()}</b></span>
-    <button class="nut vien nho" id="bXuat" ${khoaMay} title="Tải cả danh mục về máy thành file Excel">⬇ Xuất Excel</button>
   </div>
-  <div class="khung ${xemTien() ? 'dmtien' : ''}"><table><thead><tr>${COT.map(([k, t, l]) => `<th class="${l || ''}" data-k="${k}">${t}${S.sapXep && S.sapXep[0] === k ? (S.sapXep[1] > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('')}</tr></thead>
+  <div class="khung bangdm"><table><thead><tr>${COT.map(([k, t, l], i) => i ? `<th class="${l || ''}" data-k="${k}">${t}${mui(k)}</th>` : `<th>${COT_GOP.map(([g, n]) => `<span data-k="${g}">${n}${mui(g)}</span>`).join(' · ')}</th>`).join('')}</tr></thead>
   <tbody id="than">${than || `<tr><td colspan="${nCot}" class="trong" style="padding:20px">Không có công trình nào khớp bộ lọc.</td></tr>`}</tbody>
-  ${xemTien() && ds.length ? (() => { const cong = k => ds.reduce((s, c) => s + (Number(c[k]) || 0), 0); return `<tfoot><tr class="dongtong"><td colspan="6">Cộng ${ds.length} công trình đang lọc</td>
-    ${['tien_hang', 'tien_vat', 'gia_tri_hd', 'da_thu'].map(k => `<td class="an-dt so">${tien(cong(k))}</td>`).join('')}<td class="an-dt so do">${tien(cong('con_lai'))}</td><td></td></tr></tfoot>`; })() : ''}</table></div>`;
+  ${xemTien() && ds.length ? (() => { const cong = k => ds.reduce((s, c) => s + (Number(c[k]) || 0), 0); return `<tfoot><tr class="dongtong"><td colspan="2">Cộng ${ds.length} công trình đang lọc</td>
+    ${['tien_hang', 'tien_vat', 'gia_tri_hd'].map(k => `<td class="an-dt so">${tien(cong(k))}</td>`).join('')}<td class="an-dt">${tien(cong('da_thu'))}</td><td class="an-dt so do">${tien(cong('con_lai'))}</td><td></td></tr></tfoot>`; })() : ''}</table></div>`;
 
-  $('#locTT').onchange = e => { S.loc.tt = e.target.value; S.moNam = {}; veDanhMuc(); };
+  $('#app').querySelectorAll('[data-loctt]').forEach(b => b.onclick = () => { S.loc.tt = b.dataset.loctt; S.moNam = {}; veDanhMuc(); });
   const tim = $('#tim');
   tim.oninput = () => { S.loc.q = tim.value; clearTimeout(tim._h); tim._h = setTimeout(() => { veDanhMuc(); const t = $('#tim'); t.focus(); t.setSelectionRange(t.value.length, t.value.length); }, 250); };
   $('#locDT').onchange = e => { S.loc.dt = e.target.value; veDanhMuc(); };
   ganLech($('#app'));
   if ($('#locTien')) $('#locTien').onchange = e => { S.loc.tien = e.target.value; veDanhMuc(); };
-  $('#app thead').onclick = e => { const k = e.target.closest('th')?.dataset.k; if (!k || k === 'ho_so') return; S.sapXep = S.sapXep && S.sapXep[0] === k ? (S.sapXep[1] > 0 ? [k, -1] : null) : [k, 1]; veDanhMuc(); };
+  $('#app thead').onclick = e => { const k = e.target.closest('[data-k]')?.dataset.k; if (!k || k === 'ho_so') return; S.sapXep = S.sapXep && S.sapXep[0] === k ? (S.sapXep[1] > 0 ? [k, -1] : null) : [k, 1]; veDanhMuc(); };
   $('#than').onclick = e => {
     const tg = e.target.closest('[data-tg]'); if (tg) return moTinhGia(S.ds.find(c => c.ma === tg.dataset.tg));
     const mo = e.target.closest('[data-mo]'); if (mo) return moHoSo(S.ds.find(c => c.ma === mo.dataset.mo));
@@ -772,7 +798,7 @@ async function xuatExcel() {
     document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
     thongBao(ql ? 'Đã xuất Excel: danh mục, các khoản và các lần thu tiền.' : 'Đã xuất Excel danh mục (không có tiền).');
   } catch (e) { thongBao('Xuất Excel không được: ' + (e.message || e), 6000); }
-  finally { const b2 = $('#bXuat'); if (b2) { b2.disabled = false; b2.textContent = '⬇ Xuất Excel'; } }
+  finally { const b2 = $('#bXuat'); if (b2) { b2.disabled = false; b2.innerHTML = NUT_XUAT; } }
 }
 
 // nut can 1 cong trinh: chua chon hoac dang cho thu muc thi nhac, khong chay
@@ -1520,12 +1546,12 @@ function veTongHop() {
   const dtCo = S.dm.doiTac.map(d => ({ d, l: ds.filter(c => c.doi_tac === d.ma) })).filter(x => x.l.length).sort((a, b) => b.l.length - a.l.length);
   const maxDT = Math.max(1, ...dtCo.map(x => x.l.length));
   const namLoc = nam === 'tatca' ? '' : nam;
-  const bangDT = `<table class="th-bang"><thead><tr><th>Đối tác</th>${tts.map(t => `<th class="so">${esc(t.ten)}</th>`).join('')}<th>Tổng</th>${xemTien() ? '<th class="so">Giá trị HĐ</th><th class="so">Còn phải thu</th>' : ''}</tr></thead><tbody>
+  const bangDT = `<table class="th-bang"><thead><tr><th>Đối tác</th>${tts.map(t => `<th class="so">${esc(ttNgan(t.ten))}</th>`).join('')}<th>Tổng</th>${xemTien() ? '<th class="so">Giá trị HĐ</th><th class="so">Còn phải thu</th>' : ''}</tr></thead><tbody>
     ${dtCo.map(({ d, l }) => `<tr><td><b>${esc(d.ma)}</b> - ${esc(d.ten)}</td>${tts.map(t => `<td class="so">${o(dem(l, t.ten), t.ten, d.ma, namLoc)}</td>`).join('')}
-      <td><div class="th-thanh"><span style="width:${Math.max(2, Math.round(l.length / maxDT * 140))}px"></span><a class="th-so" data-tt="tatca" data-dt="${esc(d.ma)}" data-nam="${esc(namLoc)}">${l.length}</a></div></td>${xemTien() ? `<td class="so">${tien(l.reduce((s, c) => s + (Number(c.gia_tri_hd) || 0), 0)) || '<span class="trong">—</span>'}</td><td class="so do">${tien(l.reduce((s, c) => s + (Number(c.con_lai) || 0), 0)) || '<span class="trong">—</span>'}</td>` : ''}</tr>`).join('')}
+      <td><div class="th-thanh"><span style="width:${Math.max(2, Math.round(l.length / maxDT * 60))}px"></span><a class="th-so" data-tt="tatca" data-dt="${esc(d.ma)}" data-nam="${esc(namLoc)}">${l.length}</a></div></td>${xemTien() ? `<td class="so">${tien(l.reduce((s, c) => s + (Number(c.gia_tri_hd) || 0), 0)) || '<span class="trong">—</span>'}</td><td class="so do">${tien(l.reduce((s, c) => s + (Number(c.con_lai) || 0), 0)) || '<span class="trong">—</span>'}</td>` : ''}</tr>`).join('')}
     <tr class="th-tong"><td>Cộng</td>${tts.map(t => `<td class="so">${so(dem(ds, t.ten))}</td>`).join('')}<td class="so" style="text-align:left">${ds.length}</td>${xemTien() ? `<td class="so">${tien(ds.reduce((s, c) => s + (Number(c.gia_tri_hd) || 0), 0))}</td><td class="so do">${tien(ds.reduce((s, c) => s + (Number(c.con_lai) || 0), 0))}</td>` : ''}</tr></tbody></table>`;
   // theo nam
-  const bangNam = `<table class="th-bang"><thead><tr><th>Năm</th>${tts.map(t => `<th class="so">${esc(t.ten)}</th>`).join('')}<th class="so">Tổng</th></tr></thead><tbody>
+  const bangNam = `<table class="th-bang"><thead><tr><th>Năm</th>${tts.map(t => `<th class="so">${esc(ttNgan(t.ten))}</th>`).join('')}<th class="so">Tổng</th></tr></thead><tbody>
     ${cacNam.map(n => { const l = S.ds.filter(c => c.ma.startsWith(n + '-'));
       return `<tr class="${n === nam ? 'th-chon' : ''}" ><td><a class="th-nam" data-chonnam="${n}">${n}</a></td>${tts.map(t => `<td class="so">${o(dem(l, t.ten), t.ten, '', n)}</td>`).join('')}<td class="so">${o(l.length, 'tatca', '', n)}</td></tr>`; }).join('')}</tbody></table>`;
   // tre ban giao: chua xong, co han, han < hom nay
@@ -1611,10 +1637,10 @@ function veHuongDan() {
   <h3>Cách dùng</h3>
   <ol>
     <li><b>Xem danh mục:</b> trang DANH MỤC. Bấm các nút tròn (Đang mở, Đang làm, Báo giá…) để lọc, gõ vào ô tìm để tìm theo mã, tên, khách hàng. Công trình đã xong gom theo năm ở cuối, bấm dòng năm để mở.</li>
-    <li><b>Tạo công trình mới:</b> bấm "+ Tạo công trình mới", điền tên, đối tác, trạng thái. App tự cấp mã và máy đang bật app thư mục sẽ tạo thư mục hồ sơ cùng các thư mục con.</li>
+    <li><b>Tạo công trình mới:</b> bấm "Tạo công trình mới", điền tên, đối tác, trạng thái. App tự cấp mã và máy đang bật app thư mục sẽ tạo thư mục hồ sơ cùng các thư mục con.</li>
     <li><b>Chuyển trạng thái, sửa tên, bổ sung thư mục:</b> bấm chọn 1 dòng rồi bấm nút tương ứng. Thư mục được chuyển hoặc đổi tên tự động. Nếu có file đang mở, app báo lỗi và giữ nguyên; đóng file rồi bấm Thử lại ở trang CHI TIẾT.</li>
     <li><b>Mở hồ sơ:</b> trên máy tính đã cài app thư mục, bấm "Mở hồ sơ" để mở thư mục. Trên điện thoại, bấm sẽ chép đường dẫn.</li>
-    <li><b>Xuất Excel:</b> ở DANH MỤC bấm <b>⬇ Xuất Excel</b> để tải cả danh mục về máy (file vào thư mục Downloads). Tài khoản quản lý có thêm cột tiền và 2 trang KHOAN, THU TIEN; tài khoản khác không có tiền. File chỉ để xem và cất phòng hờ, muốn sửa thì sửa trên web.</li>
+    <li><b>Xuất Excel:</b> ở DANH MỤC bấm <b>Xuất Excel</b> để tải cả danh mục về máy (file vào thư mục Downloads). Tài khoản quản lý có thêm cột tiền và 2 trang KHOAN, THU TIEN; tài khoản khác không có tiền. File chỉ để xem và cất phòng hờ, muốn sửa thì sửa trên web.</li>
     <li><b>Tiền (chỉ quản lý):</b> vào CHI TIẾT công trình. Kéo file báo giá, phụ lục hoặc quyết toán (.xlsx) thả vào phần "Hợp đồng và báo giá", xem lại rồi bấm Lưu: app lấy giá trị và từng món. Có quyết toán thì tiền phải thu tính theo quyết toán. DANH MỤC tách riêng Tổng tiền đơn hàng, VAT và Tổng cộng. "Hẹn đợt thu" để ghi hạn, "Ghi tiền đã thu" khi nhận tiền. Tài khoản máy nội bộ xem được tiền nhưng không sửa được; tài khoản khác không thấy tiền.</li>
     <li><b>Tính giá (chỉ quản lý):</b> bấm nút "Tính giá" ở dòng công trình để mở file bảng tính giá của đối tác đó trong Excel. App chép sẵn mã công trình, chỉ việc dán vào cột Mã dự án. Đối tác chưa có file thì nút mờ. Máy phải cài app thư mục.</li>
     <li><b>Bảng giá (chỉ quản lý):</b> trang BẢNG GIÁ so đơn giá đã báo giữa các đối tác. Sửa file Excel xong thì bấm "Nạp từ Excel" để web có giá mới. Công trình đã có món trong bảng giá thì trong CHI TIẾT có nút lấy các món đó làm giá trị báo giá.</li>
@@ -1623,7 +1649,7 @@ function veHuongDan() {
     <li><b>Lịch sử:</b> trang LỊCH SỬ ghi lại mọi thao tác (tạo, sửa, chuyển, xoá, thư mục, tiền): ai làm, lúc nào, trên công trình nào. Lọc theo mã, nhóm, người, ngày. Phần tiền chỉ tài khoản quản lý xem được.</li>
     <li><b>Thư mục:</b> trang THƯ MỤC hiện cây thư mục gốc (Attachments) như Explorer. Bấm ▸ để bung, bấm tên để mở thẳng thư mục đó trên máy này, gõ ô tìm để tìm theo tên. Cây do app thư mục trên máy gửi lên, tự cập nhật khoảng 15 phút một lần.</li>
     <li><b>Chi tiết:</b> chọn một dòng ở DANH MỤC rồi bấm sang trang CHI TIẾT, hoặc bấm đúp dòng đó. Bấm vào chỗ trống ngoài bảng là bỏ chọn. Sửa khách hàng, điện thoại, địa chỉ, hạn, ghi chú rồi bấm Lưu.</li>
-    <li><b>Xoá công trình tạo nhầm:</b> chỉ quản lý. Chọn dòng, bấm "🗑 Xoá", gõ lại mã. Thư mục hồ sơ được chuyển vào 99_TAM - CHO PHAN LOAI\\DA XOA chứ không xoá hẳn. Công trình đã có đơn hàng thì không xoá được.</li>
+    <li><b>Xoá công trình tạo nhầm:</b> chỉ quản lý. Chọn dòng, bấm "Xoá", gõ lại mã. Thư mục hồ sơ được chuyển vào 99_TAM - CHO PHAN LOAI\\DA XOA chứ không xoá hẳn. Công trình đã có đơn hàng thì không xoá được.</li>
     <li><b>Khoá:</b> công trình Hoàn thành / Không làm bị khoá, chỉ quản lý sửa hoặc chuyển lại được.</li>
     <li><b>Nhiều người cùng lúc:</b> mọi người cùng mở được, thay đổi của người này hiện ngay trên máy người kia.</li>
   </ol>
