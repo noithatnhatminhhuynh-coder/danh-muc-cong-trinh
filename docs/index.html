@@ -180,7 +180,7 @@ td.xuong{white-space:normal;min-width:150px}td.tenmon{white-space:normal;min-wid
    - Co file config.js (SUPABASE_URL, SUPABASE_KEY) -> dung du lieu that.
    - Khong co -> che do chay thu (du lieu nap tu DU_LIEU_THU, khong luu).
    ===================================================================== */
-const PHIEN_BAN = '1.18';
+const PHIEN_BAN = '1.19';
 const $ = (s, g = document) => g.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const tien = v => v == null || v === '' ? '' : Number(v).toLocaleString('vi-VN');
@@ -251,6 +251,12 @@ async function apiSupabase(cfg) {
       return { ds, luc: cd && cd[0] ? cd[0].gia_tri : '' };
     },
     async donHang(ma) { return loi(await sb.from('v_don_hang').select('*').eq('ma_ct', ma).order('ma_dh')); },
+    async tatCaTien() {
+      // xuat Excel: moi khoan + moi lan thu (RLS: chi quan ly doc duoc)
+      const lay = async (bang, sx) => { const ds = []; for (let tu = 0; ; tu += 1000) { let q = sb.from(bang).select('*'); sx.forEach(k => q = q.order(k)); const r = loi(await q.range(tu, tu + 999)); ds.push(...r); if (r.length < 1000) return ds; } };
+      const [dh, tt] = await Promise.all([lay('v_don_hang', ['ma_ct', 'ma_dh']), lay('thanh_toan', ['ma_dh', 'id'])]);
+      return { dh, tt };
+    },
     async thanhToan(dsDh) { return dsDh.length ? loi(await sb.from('thanh_toan').select('*').in('ma_dh', dsDh).order('ma_dh').order('han_thu', { nullsFirst: true }).order('ngay_thu', { nullsFirst: true }).order('id')) : []; },
     async luuKhoan(ma_dh, cot) { return ma_dh ? loi(await sb.from('don_hang').update(cot).eq('ma_dh', ma_dh).select()) : loi(await sb.from('don_hang').insert(cot).select()); },
     async xoaKhoan(ma_dh) { return loi(await sb.from('don_hang').delete().eq('ma_dh', ma_dh).select()); },
@@ -385,6 +391,7 @@ function apiChayThu(D) {
       return { ds: [...m.values()].sort((a, b) => a.duong_dan < b.duong_dan ? -1 : 1), luc: 'giả lập' };
     },
     async donHang(ma) { return vaiTro === 'quan_ly' ? dh.filter(x => x.ma_ct === ma).map(tinhDh) : []; },
+    async tatCaTien() { return vaiTro === 'quan_ly' ? { dh: dh.map(tinhDh), tt: tt.map(x => ({ ...x })) } : { dh: [], tt: [] }; },
     async thanhToan(ds) { return vaiTro === 'quan_ly' ? tt.filter(x => ds.includes(x.ma_dh)) : []; },
     async luuKhoan(ma_dh, cot) {
       if (vaiTro !== 'quan_ly') throw new Error('Chỉ quản lý sửa được tiền');
@@ -667,6 +674,7 @@ function veDanhMuc() {
     <select class="loc" id="locDT"><option value="">Mọi đối tác</option>${S.dm.doiTac.map(d => `<option value="${esc(d.ma)}" ${S.loc.dt === d.ma ? 'selected' : ''}>${esc(d.ma)} - ${esc(d.ten)}</option>`).join('')}</select>
     ${laQL() ? `<select class="loc" id="locTien"><option value="">Mọi tình trạng tiền</option>${TT_TIEN.map(t => `<option ${S.loc.tien === t ? 'selected' : ''}>${t}</option>`).join('')}</select>` : ''}
     <span style="color:var(--mo);font-size:13px">${ds.length} công trình</span>
+    <button class="nut vien nho" id="bXuat" ${khoaMay} title="Tải cả danh mục về máy thành file Excel">⬇ Xuất Excel</button>
   </div>
   <div class="khung ${laQL() ? 'dmtien' : ''}"><table><thead><tr>${COT.map(([k, t, l]) => `<th class="${l || ''}" data-k="${k}">${t}${S.sapXep && S.sapXep[0] === k ? (S.sapXep[1] > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('')}</tr></thead>
   <tbody id="than">${than || `<tr><td colspan="${nCot}" class="trong" style="padding:20px">Không có công trình nào khớp bộ lọc.</td></tr>`}</tbody>
@@ -696,8 +704,72 @@ function veDanhMuc() {
     $('#bBoSung').onclick = () => canChon() && hopBoSung(S.chon);
   }
   if ($('#bXem')) $('#bXem').onclick = () => canChon(true) && moChiTiet(S.chon);
+  $('#bXuat').onclick = () => xuatExcel();
   if ($('#bXoa')) $('#bXoa').onclick = () => canChon() && hopXoa(S.chon);
   const bBo = $('#bBoChon'); if (bBo) bBo.onclick = () => { S.chon = null; veDanhMuc(); };
+}
+
+/* ----- XUAT EXCEL: ca danh muc; tien chi co voi quan ly ----- */
+async function xuatExcel() {
+  if (laMay()) return;
+  const b = $('#bXuat'); if (b) { b.disabled = true; b.textContent = '⏳ Đang xuất…'; }
+  try {
+    if (!window.ExcelJS) await taiScript('exceljs-4.4.0.min.js');
+    const ql = laQL(), wb = new ExcelJS.Workbook(), bayGio = new Date();
+    wb.creator = 'App danh muc Nhat Minh'; wb.created = bayGio;
+    const ngay = v => { if (!v) return null; const m = String(v).match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? new Date(Date.UTC(+m[1], m[2] - 1, +m[3])) : null; };
+    const so = v => v == null || v === '' || isNaN(Number(v)) ? null : Number(v);
+    const SO = '#,##0', NG = 'dd/mm/yyyy';
+    const trang = (ten, cot, dong, tieuDe) => {
+      const ws = wb.addWorksheet(ten, { views: [{ state: 'frozen', ySplit: 2 }] });
+      ws.getCell('A1').value = tieuDe; ws.getCell('A1').font = { bold: true, size: 13, color: { argb: 'FF1F4E78' } };
+      const h = ws.getRow(2);
+      cot.forEach(([t, , w], i) => { h.getCell(i + 1).value = t; ws.getColumn(i + 1).width = w; });
+      h.font = { bold: true, color: { argb: 'FFFFFFFF' } }; h.alignment = { vertical: 'middle', wrapText: true }; h.height = 30;
+      h.eachCell(c => { c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F4E78' } }; });
+      dong.forEach(x => ws.addRow(cot.map(([, f]) => { const v = f(x); return v === undefined || v === '' ? null : v; })));
+      cot.forEach(([, , , dd], i) => { if (dd) ws.getColumn(i + 1).eachCell((c, r) => { if (r > 2) c.numFmt = dd; }); });
+      ws.autoFilter = { from: { row: 2, column: 1 }, to: { row: 2 + dong.length, column: cot.length } };
+      return ws;
+    };
+    const cotCT = [
+      ['Mã', c => c.ma, 10], ['Tên ngắn', c => c.ten_ngan, 30], ['Đối tác', c => c.doi_tac, 8], ['Tên đối tác', c => c.ten_doi_tac, 26],
+      ['Trạng thái', c => c.trang_thai, 18], ['Khách hàng', c => c.khach_hang, 22], ['Điện thoại', c => c.dien_thoai, 14], ['Địa chỉ', c => c.dia_chi, 30],
+      ['Ngày tạo', c => ngay(c.ngay_tao), 12, NG], ['Ngày hoàn thành', c => ngay(c.ngay_hoan_thanh), 12, NG], ['Cấu trúc', c => c.cau_truc, 10],
+      ['Ghi chú', c => c.ghi_chu, 30], ['Thư mục', c => c.duong_dan || c.thu_muc, 50],
+      ...(ql ? [['Tổng tiền đơn hàng', c => so(c.tien_hang), 15, SO], ['VAT', c => so(c.tien_vat), 13, SO], ['Tổng cộng', c => so(c.gia_tri_hd), 15, SO],
+        ['Đã thu', c => so(c.da_thu), 15, SO], ['Còn phải thu', c => so(c.con_lai), 15, SO], ['Tình trạng tiền', c => ttTien(c), 14]] : [])];
+    const ds = [...S.ds].sort((a, b) => a.ma < b.ma ? 1 : -1);
+    const ws = trang('DANH MUC', cotCT, ds, `DANH MỤC CÔNG TRÌNH, xuất lúc ${gioVN(bayGio.toISOString())}, ${ds.length} công trình`);
+    if (ql) {
+      const n = ds.length + 2, r = ws.getRow(n + 1);
+      r.getCell(1).value = 'Cộng (theo dòng đang lọc)';
+      cotCT.forEach(([, , , dd], i) => { if (dd === SO) { const L = ws.getColumn(i + 1).letter; r.getCell(i + 1).value = { formula: `SUBTOTAL(9,${L}3:${L}${n})` }; r.getCell(i + 1).numFmt = SO; } });
+      r.font = { bold: true };
+      const { dh, tt } = await api.tatCaTien();
+      const tenCT = Object.fromEntries(S.ds.map(c => [c.ma, c.ten_ngan]));
+      trang('KHOAN', [
+        ['Mã khoản', d => d.ma_dh, 11], ['Mã CT', d => d.ma_ct, 10], ['Tên công trình', d => tenCT[d.ma_ct], 28], ['Hạng mục', d => d.hang_muc, 30],
+        ['Số HĐ', d => d.so_hd, 12], ['Ngày bắt đầu', d => ngay(d.ngay_bat_dau), 12, NG], ['Ngày kết thúc', d => ngay(d.ngay_ket_thuc), 12, NG],
+        ['Trước VAT', d => so(d.gia_tri_truoc_vat), 15, SO], ['VAT %', d => so(d.vat), 8, '0%'], ['Tiền VAT', d => so(d.tien_vat), 13, SO],
+        ['Tổng cộng', d => so(d.tong_cong), 15, SO], ['Giá trị quyết toán', d => so(d.gia_tri_qt), 15, SO], ['Đã thu', d => so(d.da_thu), 15, SO],
+        ['Còn phải thu', d => so(d.con_phai_thu), 15, SO], ['Tình trạng', d => d.tinh_trang, 14], ['Ghi chú', d => d.ghi_chu, 30]],
+        dh, `CÁC KHOẢN (báo giá, hợp đồng, phát sinh): ${dh.length} khoản`);
+      const ctCuaDh = Object.fromEntries(dh.map(d => [d.ma_dh, d.ma_ct]));
+      trang('THU TIEN', [
+        ['Mã khoản', t => t.ma_dh, 11], ['Mã CT', t => ctCuaDh[t.ma_dh], 10], ['Tên công trình', t => tenCT[ctCuaDh[t.ma_dh]], 28], ['Đợt', t => so(t.dot), 6],
+        ['Nội dung', t => t.noi_dung, 28], ['Phải thu', t => so(t.phai_thu), 15, SO], ['Hạn thu', t => ngay(t.han_thu), 12, NG], ['Ngày thu', t => ngay(t.ngay_thu), 12, NG],
+        ['Đã thu', t => so(t.da_thu), 15, SO], ['Hình thức', t => t.hinh_thuc, 13], ['Ghi chú', t => t.ghi_chu, 30]],
+        tt, `CÁC LẦN THU TIỀN: ${tt.length} dòng`);
+    }
+    const buf = await wb.xlsx.writeBuffer();
+    const a = document.createElement('a'), p2 = x => String(x).padStart(2, '0');
+    a.href = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+    a.download = `DANH MUC CONG TRINH ${bayGio.getFullYear()}-${p2(bayGio.getMonth() + 1)}-${p2(bayGio.getDate())}.xlsx`;
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+    thongBao(ql ? 'Đã xuất Excel: danh mục, các khoản và các lần thu tiền.' : 'Đã xuất Excel danh mục (không có tiền).');
+  } catch (e) { thongBao('Xuất Excel không được: ' + (e.message || e), 6000); }
+  finally { const b2 = $('#bXuat'); if (b2) { b2.disabled = false; b2.textContent = '⬇ Xuất Excel'; } }
 }
 
 // nut can 1 cong trinh: chua chon hoac dang cho thu muc thi nhac, khong chay
@@ -1531,6 +1603,7 @@ function veHuongDan() {
     <li><b>Tạo công trình mới:</b> bấm "+ Tạo công trình mới", điền tên, đối tác, trạng thái. App tự cấp mã và máy đang bật app thư mục sẽ tạo thư mục hồ sơ cùng các thư mục con.</li>
     <li><b>Chuyển trạng thái, sửa tên, bổ sung thư mục:</b> bấm chọn 1 dòng rồi bấm nút tương ứng. Thư mục được chuyển hoặc đổi tên tự động. Nếu có file đang mở, app báo lỗi và giữ nguyên; đóng file rồi bấm Thử lại ở trang CHI TIẾT.</li>
     <li><b>Mở hồ sơ:</b> trên máy tính đã cài app thư mục, bấm "Mở hồ sơ" để mở thư mục. Trên điện thoại, bấm sẽ chép đường dẫn.</li>
+    <li><b>Xuất Excel:</b> ở DANH MỤC bấm <b>⬇ Xuất Excel</b> để tải cả danh mục về máy (file vào thư mục Downloads). Tài khoản quản lý có thêm cột tiền và 2 trang KHOAN, THU TIEN; tài khoản khác không có tiền. File chỉ để xem và cất phòng hờ, muốn sửa thì sửa trên web.</li>
     <li><b>Tiền (chỉ quản lý):</b> vào CHI TIẾT công trình. Kéo file báo giá, phụ lục hoặc quyết toán (.xlsx) thả vào phần "Hợp đồng và báo giá", xem lại rồi bấm Lưu: app lấy giá trị và từng món. Có quyết toán thì tiền phải thu tính theo quyết toán. DANH MỤC tách riêng Tổng tiền đơn hàng, VAT và Tổng cộng. "Hẹn đợt thu" để ghi hạn, "Ghi tiền đã thu" khi nhận tiền. Tài khoản khác không thấy tiền.</li>
     <li><b>Tính giá (chỉ quản lý):</b> bấm nút "Tính giá" ở dòng công trình để mở file bảng tính giá của đối tác đó trong Excel. App chép sẵn mã công trình, chỉ việc dán vào cột Mã dự án. Đối tác chưa có file thì nút mờ. Máy phải cài app thư mục.</li>
     <li><b>Bảng giá (chỉ quản lý):</b> trang BẢNG GIÁ so đơn giá đã báo giữa các đối tác. Sửa file Excel xong thì bấm "Nạp từ Excel" để web có giá mới. Công trình đã có món trong bảng giá thì trong CHI TIẾT có nút lấy các món đó làm giá trị báo giá.</li>
