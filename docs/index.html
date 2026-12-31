@@ -180,7 +180,7 @@ td.xuong{white-space:normal;min-width:150px}td.tenmon{white-space:normal;min-wid
    - Co file config.js (SUPABASE_URL, SUPABASE_KEY) -> dung du lieu that.
    - Khong co -> che do chay thu (du lieu nap tu DU_LIEU_THU, khong luu).
    ===================================================================== */
-const PHIEN_BAN = '1.17';
+const PHIEN_BAN = '1.18';
 const $ = (s, g = document) => g.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const tien = v => v == null || v === '' ? '' : Number(v).toLocaleString('vi-VN');
@@ -1302,6 +1302,25 @@ async function veBangGia() {
   loc();
 }
 
+// du an Da chot trong file tinh gia so voi tien dang co tren web. Chi ghi khi cong trinh chua co gia tri nao
+async function soDaChot(ds) {
+  return Promise.all(ds.map(async x => {
+    const c = S.ds.find(z => z.ma === x.ma), kq = (loai, chu) => ({ ...x, c, loai, chu });
+    if (!c) return kq('xem', 'Mã này không có trên web. Sửa mã ở trang DỰ ÁN rồi nạp lại.');
+    if (ds.filter(z => z.ma === x.ma).length > 1) return kq('xem', 'Mã này ghi 2 dòng ở trang DỰ ÁN, web không biết lấy dòng nào.');
+    if (!(x.gia > 0)) return kq('xem', 'Chưa ghi Giá đã chốt trong Excel.');
+    if (x.vat == null) return kq('xem', 'Chưa ghi VAT % trong Excel. Không có VAT thì ghi 0.');
+    if (!(x.vat >= 0 && x.vat < 1)) return kq('xem', 'VAT % trong Excel không đúng.');
+    const dh = await api.donHang(x.ma), co = dh.filter(d => d.tong_cong != null);
+    if (co.length) {
+      const web = co.reduce((s, d) => s + Number(d.tong_cong), 0), xl = tongChot(x);
+      return Math.abs(web - xl) < 1000 ? kq('khop', 'Web đã có số này, khớp.') : kq('lech', `Web đang có tổng cộng ${tien(Math.round(web))}${co.length > 1 ? ` (${co.length} khoản)` : ''}, Excel ${xl > web ? 'cao' : 'thấp'} hơn ${tien(Math.round(Math.abs(xl - web)))}. Web giữ số cũ, muốn đổi thì sửa ở CHI TIẾT.`);
+    }
+    if (dh.length > 1) return kq('xem', `Công trình có ${dh.length} khoản đều chưa có giá, vào CHI TIẾT điền từng khoản.`);
+    return { ...kq('moi', ''), ma_dh: dh.length ? dh[0].ma_dh : null };
+  }));
+}
+const tongChot = x => Math.round(x.gia) + Math.round(Math.round(x.gia) * x.vat);
 async function hopNapGia(files) {
   if (!files.length) return;
   thongBao(`Đang đọc ${files.length} file…`, 60000);
@@ -1318,11 +1337,28 @@ async function hopNapGia(files) {
   $('#thongbao').classList.remove('hien');
   const duoc = kq.filter(x => x.b);
   if (!duoc.length) return thongBao(kq.map(x => `${x.f.name}: ${x.loi}`).join(' · '), 9000);
-  hop('Nạp bảng giá từ Excel', `<div>Mỗi file thay toàn bộ giá của đối tác đó trên web. File Excel không bị đổi.</div>
-    ${kq.map(x => { const cu = x.b && S.bg.file.find(z => z.doi_tac === x.b.doi_tac); return `<div class="kq ${x.b ? 'kq-ok' : 'kq-xem'}"><b>${esc(x.f.name)}</b><br>${x.b ? `${esc(x.b.doi_tac)}: ${x.b.mon.length} món, tổng giá báo ${tien(Math.round(x.b.mon.reduce((s, m) => s + (m.bo ? 0 : m.thanh_tien || 0), 0)))}${cu ? `, đang có ${cu.so_mon} món` : ''}${x.b.canXem ? `<br>${x.b.canXem} dòng cột Kiểm tra đang báo cần xem lại` : ''}${cu && x.b.mon.length < cu.so_mon * .7 ? '<br><span class="loi">Ít hơn hẳn lần trước. Coi chừng chọn nhầm file cũ.</span>' : ''}` : `Bỏ qua: ${esc(x.loi)}`}</div>`; }).join('')}`, `Nạp ${duoc.length} file`, async () => {
+  let chot = [], loiChot = '';
+  try { chot = await soDaChot(duoc.flatMap(x => (x.b.duAn || []).map(d => ({ ...d, file: x.f.name })))); } catch (e) { loiChot = e.message; }
+  const p = hop('Nạp bảng giá từ Excel', `<div>Mỗi file thay toàn bộ giá của đối tác đó trên web. File Excel không bị đổi.</div>
+    ${kq.map(x => { const cu = x.b && S.bg.file.find(z => z.doi_tac === x.b.doi_tac); return `<div class="kq ${x.b ? 'kq-ok' : 'kq-xem'}"><b>${esc(x.f.name)}</b><br>${x.b ? `${esc(x.b.doi_tac)}: ${x.b.mon.length} món, tổng giá báo ${tien(Math.round(x.b.mon.reduce((s, m) => s + (m.bo ? 0 : m.thanh_tien || 0), 0)))}${cu ? `, đang có ${cu.so_mon} món` : ''}${x.b.canXem ? `<br>${x.b.canXem} dòng cột Kiểm tra đang báo cần xem lại` : ''}${cu && x.b.mon.length < cu.so_mon * .7 ? '<br><span class="loi">Ít hơn hẳn lần trước. Coi chừng chọn nhầm file cũ.</span>' : ''}` : `Bỏ qua: ${esc(x.loi)}`}</div>`; }).join('')}
+    ${loiChot ? `<div class="kq kq-xem">Chưa so được tiền dự án đã chốt: ${esc(loiChot)}</div>` : ''}
+    ${chot.length ? `<div><b>Dự án đã chốt trong Excel</b><br><span class="trong">Bấm Đúng thì web mới ghi tiền vào DANH MỤC. Chưa bấm thì lần nạp sau web hỏi lại.</span></div>
+    ${chot.map((x, i) => `<div class="kq ${x.loai === 'moi' || x.loai === 'khop' ? 'kq-ok' : 'kq-xem'}" data-chot="${i}"><b>${esc(x.ma)} ${esc(x.c ? x.c.ten_ngan : x.ten)}</b>${x.gia > 0 && x.vat != null ? `<br>Tiền hàng ${tien(Math.round(x.gia))} · VAT ${+(x.vat * 100).toFixed(2)}% ${tien(tongChot(x) - Math.round(x.gia))} · Tổng cộng <b>${tien(tongChot(x))}</b>` : ''}${x.chu ? `<br>${esc(x.chu)}` : ''}${x.loai === 'moi' ? `<div style="margin-top:6px"><button type="button" class="nut nho" data-dung>Đúng, ghi vào web</button></div>` : ''}</div>`).join('')}` : ''}`, `Nạp ${duoc.length} file`, async () => {
       try { for (const x of duoc) await api.napBangGia(x.b.doi_tac, x.b.mon, x.f.name); } finally { S.bg = null; }
       thongBao(`Đã nạp ${duoc.reduce((s, x) => s + x.b.mon.length, 0)} món.`);
     });
+  p.addEventListener('click', async e => {
+    const nut = e.target.closest('[data-dung]'); if (!nut) return;
+    const o = nut.closest('[data-chot]'); nut.disabled = true;
+    try {
+      const [x] = await soDaChot([chot[o.dataset.chot]]); // xem lai truoc khi ghi, tranh ghi trung
+      if (x.loai !== 'moi') { nut.parentElement.textContent = x.chu; return; }
+      const cot = { gia_tri_truoc_vat: Math.round(x.gia), vat: x.vat, tien_vat_nhap: null };
+      if (!x.ma_dh) Object.assign(cot, { ma_ct: x.ma, khach_hang: x.c.khach_hang || null, hang_muc: 'Giá đã chốt, lấy từ ' + x.file });
+      const r = await api.luuKhoan(x.ma_dh, cot); if (Array.isArray(r) && !r.length) throw new Error('Chưa ghi được: bạn không có quyền.');
+      nut.parentElement.textContent = 'Đã ghi vào DANH MỤC.'; await taiLai();
+    } catch (er) { nut.disabled = false; $('#hLoi', p).textContent = er.message; }
+  });
 }
 
 /* ----- XEP CONG NO: tung dong cua bang cong no tay -> dung cong trinh (chi quan ly) ----- */
@@ -1498,6 +1534,7 @@ function veHuongDan() {
     <li><b>Tiền (chỉ quản lý):</b> vào CHI TIẾT công trình. Kéo file báo giá, phụ lục hoặc quyết toán (.xlsx) thả vào phần "Hợp đồng và báo giá", xem lại rồi bấm Lưu: app lấy giá trị và từng món. Có quyết toán thì tiền phải thu tính theo quyết toán. DANH MỤC tách riêng Tổng tiền đơn hàng, VAT và Tổng cộng. "Hẹn đợt thu" để ghi hạn, "Ghi tiền đã thu" khi nhận tiền. Tài khoản khác không thấy tiền.</li>
     <li><b>Tính giá (chỉ quản lý):</b> bấm nút "Tính giá" ở dòng công trình để mở file bảng tính giá của đối tác đó trong Excel. App chép sẵn mã công trình, chỉ việc dán vào cột Mã dự án. Đối tác chưa có file thì nút mờ. Máy phải cài app thư mục.</li>
     <li><b>Bảng giá (chỉ quản lý):</b> trang BẢNG GIÁ so đơn giá đã báo giữa các đối tác. Sửa file Excel xong thì bấm "Nạp từ Excel" để web có giá mới. Công trình đã có món trong bảng giá thì trong CHI TIẾT có nút lấy các món đó làm giá trị báo giá.</li>
+    <li><b>Lấy tiền dự án đã chốt (chỉ quản lý):</b> trong bảng tính giá mẫu gọn, trang DỰ ÁN đổi Tình trạng thành Đã chốt, ghi Giá đã chốt và VAT %, lưu file. Vào BẢNG GIÁ bấm "Nạp từ Excel", web hiện các dự án đó, bấm "Đúng" thì ghi tiền hàng, VAT, tổng cộng vào DANH MỤC. Công trình đã có tiền thì web chỉ báo khớp hay lệch, không cộng thêm.</li>
     <li><b>Xếp công nợ (chỉ quản lý):</b> trang XẾP CÔNG NỢ hiện từng dòng của bảng theo dõi tay. Bấm gợi ý nếu đúng, hoặc kéo dòng thả sang công trình bên phải. Chưa xếp thì chưa tính vào công trình nào. Xếp nhầm thì vào "Đã xếp" bấm Hoàn tác.</li>
     <li><b>Lịch sử:</b> trang LỊCH SỬ ghi lại mọi thao tác (tạo, sửa, chuyển, xoá, thư mục, tiền): ai làm, lúc nào, trên công trình nào. Lọc theo mã, nhóm, người, ngày. Phần tiền chỉ tài khoản quản lý xem được.</li>
     <li><b>Thư mục:</b> trang THƯ MỤC hiện cây thư mục gốc (Attachments) như Explorer. Bấm ▸ để bung, bấm tên để mở thẳng thư mục đó trên máy này, gõ ô tìm để tìm theo tên. Cây do app thư mục trên máy gửi lên, tự cập nhật khoảng 15 phút một lần.</li>
