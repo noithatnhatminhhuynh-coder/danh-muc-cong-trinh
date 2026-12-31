@@ -167,6 +167,19 @@
   }
   /* Bang tinh gia chung (mau 08_TINH GIA THEO DOI TAC): moi mon 1 dong, co cot Ma du an. Chi lay phan bao gia, khong dung toi gia von */
   const COT_BG = { ma_ct: 'ma du an', cong_trinh: 'cong trinh', phong: 'phong / khu vuc', ten: 'hang muc', mo_ta: 'chi tiet / vat lieu', d: 'dai (mm)', r: 'rong (mm)', c: 'cao (mm)', dvt: 'dvt', khoi_luong: 'khoi luong', don_gia: 'don gia bao', thanh_tien: 'gia bao', bo: 'bo (x)', kt: 'kiem tra' };
+  /* Trang DU AN cua mau gon: chi lay du an Da chot, gia truoc VAT va VAT %. Khong doc von, loi. Mau cu khong co cot Gia da chot thi bo qua */
+  function docDuAn(luoi) {
+    const L = luoi.find(x => bo(x.ten) === 'du an'); if (!L) return [];
+    const i = L.d.slice(0, 12).findIndex(r => { const x = r.map(bo); return x.includes('ma du an') && x.includes('gia da chot') && x.includes('vat %'); });
+    if (i < 0) return [];
+    const td = L.d[i].map(bo), o = (r, t) => r[td.indexOf(t)], ds = [];
+    for (const r of L.d.slice(i + 1)) {
+      const ma = chu(o(r, 'ma du an')); if (!ma || bo(o(r, 'tinh trang')) !== 'da chot') continue;
+      let vat = so(o(r, 'vat %')); if (vat != null && vat >= 1) vat /= 100;
+      ds.push({ ma, ten: chu(o(r, 'cong trinh')), gia: so(o(r, 'gia da chot')), vat });
+    }
+    return ds;
+  }
   function docBangGia(luoi) {
     for (const L of luoi) {
       const i = L.d.slice(0, 12).findIndex(r => { const x = r.map(bo); return x.includes('ma du an') && x.includes('hang muc') && x.includes('don gia bao'); });
@@ -180,7 +193,7 @@
         if (kt && kt !== 'OK' && !la) canXem++;
         mon.push({ dong: j + 1, ma_ct: chu(r[v.ma_ct]) || null, cong_trinh: chu(r[v.cong_trinh]) || null, phong: chu(r[v.phong]) || null, ten, mo_ta: chu(r[v.mo_ta]).slice(0, 500) || null, kich_thuoc: kich || null, dvt: chu(r[v.dvt]).toLowerCase() || null, khoi_luong: so(r[v.khoi_luong]), don_gia: so(r[v.don_gia]), thanh_tien: so(r[v.thanh_tien]), bo: la });
       }
-      return { doi_tac: chu(o && o[2]).toUpperCase(), mon, canXem };
+      return { doi_tac: chu(o && o[2]).toUpperCase(), mon, canXem, duAn: docDuAn(luoi) };
     }
     return null;
   }
