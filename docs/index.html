@@ -199,7 +199,7 @@ td.xuong{white-space:normal;min-width:150px}td.tenmon{white-space:normal;min-wid
    - Co file config.js (SUPABASE_URL, SUPABASE_KEY) -> dung du lieu that.
    - Khong co -> che do chay thu (du lieu nap tu DU_LIEU_THU, khong luu).
    ===================================================================== */
-const PHIEN_BAN = '1.23';
+const PHIEN_BAN = '1.24';
 const $ = (s, g = document) => g.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const tien = v => v == null || v === '' ? '' : Number(v).toLocaleString('vi-VN');
@@ -657,6 +657,22 @@ function oDong(c) {
 }
 const ttNgan = t => String(t).replace(/^Báo giá - c/, 'C');
 
+// chon / bo chon 1 dong. Quan ly: nut luon sang nen chi doi mau dong, khong ve lai bang (nhanh, khong nhay man hinh)
+function chonDong(ma) {
+  const choThuMuc = m => m && S.ds.find(c => c.ma === m)?.viec_cho, veLai = !laQL() || choThuMuc(S.chon) || choThuMuc(ma);
+  S.chon = ma;
+  if (veLai) return veDanhMuc();
+  $('#than').querySelectorAll('tr.dong').forEach(t => t.classList.toggle('chon', t.dataset.ma === ma));
+}
+// ve lai #app ma giu nguyen cho dang cuon; khoa doi (doi bo loc, sap xep, sang trang khac) thi ve dau bang
+function thayApp(html, hopCuon, khoa) {
+  const cu = $('#app ' + hopCuon), giu = cu && S.khoaCuon === khoa && [cu.scrollTop, cu.scrollLeft, window.scrollX, window.scrollY];
+  $('#app').innerHTML = html; S.khoaCuon = khoa;
+  if (!giu) return;
+  const m = $('#app ' + hopCuon); if (m) { m.scrollTop = giu[0]; m.scrollLeft = giu[1]; }
+  window.scrollTo(giu[2], giu[3]);
+}
+
 function veDanhMuc() {
   const ds = locDs();
   if (S.sapXep) { const [k, h] = S.sapXep, g = c => k === 'tt_tien' ? ttTien(c) : ['tien_hang', 'tien_vat', 'gia_tri_hd', 'da_thu', 'con_lai'].includes(k) ? Number(c[k] ?? -1e15) : (c[k] ?? ''); ds.sort((a, b) => (g(a) > g(b) ? 1 : g(a) < g(b) ? -1 : 0) * h); }
@@ -682,7 +698,7 @@ function veDanhMuc() {
   const khoaMay = laMay() ? 'disabled title="Tài khoản máy nội bộ: nút đã khoá"' : '';
   const lyDo = !dongChon ? '' : khoaDong ? '🔒 Công trình đã xong nên bị khoá, chỉ quản lý thao tác được.'
     : dongChon.viec_cho ? '⏳ Đang chờ xử lý thư mục, đợi xong rồi thao tác tiếp.' : '';
-  $('#app').innerHTML = `
+  thayApp(`
   <div class="thanhcc dmnut">
     ${sua || laMay() ? `<button class="nut tao" id="bTao" ${khoaMay}>${hinh('tao')}Tạo công trình mới</button>
     <button class="nut vien" id="bChuyen" ${moNut}>${hinh('chuyen')}Chuyển trạng thái</button>
@@ -704,7 +720,7 @@ function veDanhMuc() {
   <div class="khung bangdm"><table><thead><tr>${COT.map(([k, t, l], i) => i ? `<th class="${l || ''}" data-k="${k}">${t}${mui(k)}</th>` : `<th>${COT_GOP.map(([g, n]) => `<span data-k="${g}">${n}${mui(g)}</span>`).join(' · ')}</th>`).join('')}</tr></thead>
   <tbody id="than">${than || `<tr><td colspan="${nCot}" class="trong" style="padding:20px">Không có công trình nào khớp bộ lọc.</td></tr>`}</tbody>
   ${xemTien() && ds.length ? (() => { const cong = k => ds.reduce((s, c) => s + (Number(c[k]) || 0), 0); return `<tfoot><tr class="dongtong"><td colspan="2">Cộng ${ds.length} công trình đang lọc</td>
-    ${['tien_hang', 'tien_vat', 'gia_tri_hd'].map(k => `<td class="an-dt so">${tien(cong(k))}</td>`).join('')}<td class="an-dt">${tien(cong('da_thu'))}</td><td class="an-dt so do">${tien(cong('con_lai'))}</td><td></td></tr></tfoot>`; })() : ''}</table></div>`;
+    ${['tien_hang', 'tien_vat', 'gia_tri_hd'].map(k => `<td class="an-dt so">${tien(cong(k))}</td>`).join('')}<td class="an-dt">${tien(cong('da_thu'))}</td><td class="an-dt so do">${tien(cong('con_lai'))}</td><td></td></tr></tfoot>`; })() : ''}</table></div>`, '.khung', JSON.stringify(['dm', S.loc, S.sapXep]));
 
   $('#app').querySelectorAll('[data-loctt]').forEach(b => b.onclick = () => { S.loc.tt = b.dataset.loctt; S.moNam = {}; veDanhMuc(); });
   const tim = $('#tim');
@@ -719,7 +735,7 @@ function veDanhMuc() {
     const nh = e.target.closest('tr.nhom'); if (nh) { const n = nh.dataset.nam; S.moNam[n] = !(S.moNam[n] ?? !!coLoc); return veDanhMuc(); }
     const tr = e.target.closest('tr.dong'); if (!tr) return;
     if (e.target.closest('.loi')) { S.chon = tr.dataset.ma; return moChiTiet(tr.dataset.ma); }
-    S.chon = tr.dataset.ma; veDanhMuc();
+    chonDong(tr.dataset.ma);
   };
   $('#than').ondblclick = e => { const tr = e.target.closest('tr.dong'); if (tr) moChiTiet(tr.dataset.ma); };
   if (sua) {
@@ -734,7 +750,7 @@ function veDanhMuc() {
   if (!S.ganBoChon) { S.ganBoChon = true; $('#app').addEventListener('click', e => {
     if (S.trang !== 'danhmuc' || !S.chon) return;
     if (e.target.closest('tr.dong, tr.nhom, thead, button, input, select, textarea, a, label, .lech')) return;
-    S.chon = null; veDanhMuc();
+    chonDong(null);
   }); }
 }
 
@@ -874,7 +890,7 @@ function veThuMuc() {
         + (kq.length > 300 ? `<div class="trong">… còn ${kq.length - 300} kết quả, gõ cụ thể hơn.</div>` : '')
       : '<div class="trong">Không thấy thư mục nào.</div>';
   } else than = ds.length ? veNhanh('', 0) : '<div class="trong">Chưa có cây thư mục. App thư mục trên máy sẽ tự gửi lên trong vài phút (hoặc bấm chuột phải biểu tượng app › Gửi cây thư mục ngay).</div>';
-  $('#app').innerHTML = `
+  thayApp(`
   <div class="thanhcc">
     <input id="qCay" placeholder="Tìm tên thư mục…" value="${esc(S.qCay || '')}" style="min-width:240px">
     <button class="nut vien" id="cayGoc">📁 Mở thư mục gốc</button>
@@ -882,7 +898,7 @@ function veThuMuc() {
     <button class="nut vien" id="cayTai">↻ Tải lại</button>
     <span class="trong" style="font-size:12.5px">${ds.length} thư mục · cập nhật ${esc(luc || '—')}</span>
   </div>
-  <div class="cay">${than}</div>`;
+  <div class="cay">${than}</div>`, '.cay', 'cay|' + q);
   const o = $('#qCay');
   o.oninput = () => { S.qCay = o.value; const v = o.selectionStart; veThuMuc(); const n = $('#qCay'); n.focus(); n.setSelectionRange(v, v); };
   $('#cayGoc').onclick = () => moDuong('');
@@ -933,7 +949,7 @@ function hopTao() {
       const m = await api.tao({ p_ten: f.ten.value, p_doi_tac: f.dt.value, p_trang_thai: f.tt.value, p_cau_truc: f.ct.value,
         p_khach: f.kh.value || null, p_dien_thoai: f.dt2.value || null, p_dia_chi: f.dc.value || null,
         p_phu_trach: f.pt.value || null, p_han: f.han.value || null, p_gia_tri: gt });
-      S.chon = m; S.loc = { tt: 'mo', dt: '', q: '', tien: '' };
+      S.chon = m; S.khoaCuon = null; S.loc = { tt: 'mo', dt: '', q: '', tien: '' };
       thongBao(`Đã tạo ${m}. App thư mục sẽ tạo thư mục trong giây lát.`);
     });
   const f = $('form', p), xem = () => { $('#xemTM', p).textContent = thuMucDuKien(ma, f.dt.value, tenNganChuan(f.ten.value) || '…', f.tt.value); };
