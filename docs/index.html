@@ -237,7 +237,7 @@ td.xuong{white-space:normal;min-width:150px}td.tenmon{white-space:normal;min-wid
    - Co file config.js (SUPABASE_URL, SUPABASE_KEY) -> dung du lieu that.
    - Khong co -> che do chay thu (du lieu nap tu DU_LIEU_THU, khong luu).
    ===================================================================== */
-const PHIEN_BAN = '1.28';
+const PHIEN_BAN = '1.29';
 const $ = (s, g = document) => g.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const tien = v => v == null || v === '' ? '' : Number(v).toLocaleString('vi-VN');
@@ -799,7 +799,10 @@ function nhoCuon() {
 }
 
 /* ---------------- Ve giao dien ---------------- */
-const TRANG = [['danhmuc', 'Danh mục'], ['chitiet', 'Chi tiết'], ['thumuc', 'Thư mục'], ['tonghop', 'Tổng hợp'], ['banggia', 'Bảng giá'], ['tinhgia', 'Tính giá'], ['xepno', 'Xếp công nợ'], ['phaitra', 'Phải trả'], ['lichsu', 'Lịch sử'], ['huongdan', 'Hướng dẫn']];
+const TRANG_AN = ['thumuc', 'banggia', 'tinhgia', 'xepno', 'lichsu'];
+const TRANG = [['danhmuc', 'Danh mục'], ['chitiet', 'Chi tiết'], ['thumuc', 'Thư mục'], ['tonghop', 'Tổng hợp'], ['banggia', 'Bảng giá'], ['tinhgia', 'Tính giá'], ['xepno', 'Xếp công nợ'], ['phaitra', 'Phải trả'], ['lichsu', 'Lịch sử'], ['huongdan', 'Hướng dẫn']]
+  // tam an 02/01/2027 theo y NhatMinh, du lieu va ma con nguyen. Muon hien lai trang nao thi bo ten trang do khoi TRANG_AN
+  .filter(([k]) => !TRANG_AN.includes(k));
 const CHI_QL = ['xepno', 'phaitra', 'banggia'];
 const CHI_MINH_QL = ['tinhgia']; // co gia von, loi: tai khoan may cung khong thay
 // bang tinh gia Excel chung: moi doi tac 1 file. Doi tac nao co file thi them ma vao day
@@ -1400,7 +1403,7 @@ async function veChiTiet() {
   </div>
   ${duocSua ? `<div class="thanhcc"><button class="nut" id="ctLuu" ${S.suaDo ? '' : 'disabled'}>Lưu thay đổi</button><span id="ctTT" style="color:var(--mo);font-size:13px">${S.suaDo ? 'Có thay đổi chưa lưu' : 'Bấm Enter hoặc Ctrl+S cũng lưu'}</span></div>` : (c.da_xong && quyenSua() ? '<div class="ghichu">Công trình đã xong nên bị khoá. Chỉ quản lý sửa được.</div>' : '')}
   ${xemTien() ? veTienCT(c, dh, tt) : ''}
-  <div class="the" style="margin-bottom:14px"><h3>Lịch sử công trình <span class="trong" style="font-weight:normal">· 30 thao tác gần nhất, xem hết ở trang LỊCH SỬ</span></h3><div id="ctLS" data-giu="ls" class="trong" style="padding:8px">Đang tải…</div></div></div>`, ma);
+  <div class="the" style="margin-bottom:14px"><h3>Lịch sử công trình <span class="trong" style="font-weight:normal">· 30 thao tác gần nhất${TRANG_AN.includes('lichsu') ? '' : ', xem hết ở trang LỊCH SỬ'}</span></h3><div id="ctLS" data-giu="ls" class="trong" style="padding:8px">Đang tải…</div></div></div>`, ma);
   ganDau(); ganThaoTac($('#ctNut')); S.chon = ma;
   api.lichSu({ ma: c.ma, so: 30 }).then(ls => { const k = $('#ctLS'); if (k && S.trang === 'chitiet') { k.className = ''; capNhat(k, bangLS(ls, false)); } }).catch(() => {});
   if ($('#ctMo')) $('#ctMo').onclick = () => moHoSo(c);
@@ -2266,13 +2269,13 @@ function veHuongDan() {
     <li><b>Xuất Excel:</b> ở DANH MỤC bấm <b>Xuất Excel</b> rồi chọn các công trình đang lọc hoặc cả danh mục để tải về máy (file vào thư mục Downloads). Tài khoản quản lý có thêm cột tiền và 2 trang KHOAN, THU TIEN; tài khoản khác không có tiền. File chỉ để xem và cất phòng hờ, muốn sửa thì sửa trên web.</li>
     <li><b>Tiền (chỉ quản lý):</b> vào CHI TIẾT công trình. Kéo file báo giá, phụ lục hoặc quyết toán (.xlsx) thả vào phần "Hợp đồng và báo giá", xem lại rồi bấm Lưu: app lấy giá trị và từng món. Có quyết toán thì tiền phải thu tính theo quyết toán. DANH MỤC tách riêng Tổng tiền đơn hàng, VAT và Tổng cộng. "Hẹn đợt thu" để ghi hạn, "Ghi tiền đã thu" khi nhận tiền. Công trình có nhiều hợp đồng, báo giá thì bấm "Ghi thu" ngay ở dòng của khoản đó, hoặc chọn khoản trong bảng ghi thu. Nút "Thu hết số còn lại" điền sẵn số tiền, khỏi gõ. Đợt mới thu một phần thì bấm "Ghi thu tiếp", phần còn thiếu thành một dòng riêng. Tài khoản máy nội bộ xem được tiền nhưng không sửa được; tài khoản khác không thấy tiền.</li>
     <li><b>Tính giá (chỉ quản lý):</b> bấm nút "Tính giá" ở dòng công trình trong DANH MỤC để mở file bảng tính giá của đối tác đó trong Excel. App chép sẵn mã công trình, chỉ việc dán vào cột Mã dự án. Đối tác chưa có file thì nút mờ. Máy phải cài app thư mục.</li>
-    <li><b>Bảng giá (chỉ quản lý):</b> trang BẢNG GIÁ so đơn giá đã báo giữa các đối tác. Sửa file Excel xong thì bấm "Nạp từ Excel" để web có giá mới. Công trình đã có món trong bảng giá thì trong CHI TIẾT có nút lấy các món đó làm giá trị báo giá.</li>
-    <li><b>Tính giá trên web (làm thử cho PA, chỉ quản lý):</b> trang TÍNH GIÁ. Chọn công trình, bấm Thêm món rồi gõ như Excel, web tự lưu. Dán được nhiều ô chép từ Excel. Hình thì bấm vào ô Hình rồi Ctrl+V. Ô web tự tính mà gõ đè lên thì đổi màu cam, xoá trống là web tính lại. Xong thì bấm Chốt giá, giá báo mới sang BẢNG GIÁ và CHI TIẾT. Vốn và lời chỉ tài khoản quản lý thấy.</li>
-    <li><b>Lấy tiền dự án đã chốt (chỉ quản lý):</b> trong bảng tính giá mẫu gọn, trang DỰ ÁN đổi Tình trạng thành Đã chốt, ghi Giá đã chốt và VAT %, lưu file. Vào BẢNG GIÁ bấm "Nạp từ Excel", web hiện các dự án đó, bấm "Đúng" thì ghi tiền hàng, VAT, tổng cộng vào DANH MỤC. Công trình đã có tiền thì web chỉ báo khớp hay lệch, không cộng thêm.</li>
-    <li><b>Xếp công nợ (chỉ quản lý):</b> trang XẾP CÔNG NỢ hiện từng dòng của bảng theo dõi tay. Bấm gợi ý nếu đúng, hoặc kéo dòng thả sang công trình bên phải. Chưa xếp thì chưa tính vào công trình nào. Xếp nhầm thì vào "Đã xếp" bấm Hoàn tác.</li>
+    ${TRANG_AN.includes('banggia') ? '' : `<li><b>Bảng giá (chỉ quản lý):</b> trang BẢNG GIÁ so đơn giá đã báo giữa các đối tác. Sửa file Excel xong thì bấm "Nạp từ Excel" để web có giá mới. Công trình đã có món trong bảng giá thì trong CHI TIẾT có nút lấy các món đó làm giá trị báo giá.</li>`}
+    ${TRANG_AN.includes('tinhgia') ? '' : `<li><b>Tính giá trên web (làm thử cho PA, chỉ quản lý):</b> trang TÍNH GIÁ. Chọn công trình, bấm Thêm món rồi gõ như Excel, web tự lưu. Dán được nhiều ô chép từ Excel. Hình thì bấm vào ô Hình rồi Ctrl+V. Ô web tự tính mà gõ đè lên thì đổi màu cam, xoá trống là web tính lại. Xong thì bấm Chốt giá, giá báo mới sang BẢNG GIÁ và CHI TIẾT. Vốn và lời chỉ tài khoản quản lý thấy.</li>`}
+    ${TRANG_AN.includes('banggia') ? '' : `<li><b>Lấy tiền dự án đã chốt (chỉ quản lý):</b> trong bảng tính giá mẫu gọn, trang DỰ ÁN đổi Tình trạng thành Đã chốt, ghi Giá đã chốt và VAT %, lưu file. Vào BẢNG GIÁ bấm "Nạp từ Excel", web hiện các dự án đó, bấm "Đúng" thì ghi tiền hàng, VAT, tổng cộng vào DANH MỤC. Công trình đã có tiền thì web chỉ báo khớp hay lệch, không cộng thêm.</li>`}
+    ${TRANG_AN.includes('xepno') ? '' : `<li><b>Xếp công nợ (chỉ quản lý):</b> trang XẾP CÔNG NỢ hiện từng dòng của bảng theo dõi tay. Bấm gợi ý nếu đúng, hoặc kéo dòng thả sang công trình bên phải. Chưa xếp thì chưa tính vào công trình nào. Xếp nhầm thì vào "Đã xếp" bấm Hoàn tác.</li>`}
     <li><b>Phải trả (chỉ quản lý):</b> trang PHẢI TRẢ ghi tiền mình nợ. <b>Vật tư:</b> bấm "Nạp từ Excel", chọn file theo dõi mua vật tư, web lấy tổng từng phiếu; lần trả thì bấm "Trả tiền" trên web, web không đọc lần trả trong Excel. <b>Công thợ:</b> mỗi tháng một dòng tổng. <b>Trả theo đợt:</b> thầu phụ, xe, lắp ráp, gắn được vào công trình.</li>
-    <li><b>Lịch sử:</b> trang LỊCH SỬ ghi lại mọi thao tác (tạo, sửa, chuyển, xoá, thư mục, tiền): ai làm, lúc nào, trên công trình nào. Lọc theo mã, nhóm, người, ngày. Phần tiền chỉ tài khoản quản lý xem được.</li>
-    <li><b>Thư mục:</b> trang THƯ MỤC hiện cây thư mục gốc (Attachments) như Explorer. Bấm ▸ để bung, bấm tên để mở thẳng thư mục đó trên máy này, gõ ô tìm để tìm theo tên. Cây do app thư mục trên máy gửi lên, tự cập nhật khoảng 15 phút một lần.</li>
+    ${TRANG_AN.includes('lichsu') ? '' : `<li><b>Lịch sử:</b> trang LỊCH SỬ ghi lại mọi thao tác (tạo, sửa, chuyển, xoá, thư mục, tiền): ai làm, lúc nào, trên công trình nào. Lọc theo mã, nhóm, người, ngày. Phần tiền chỉ tài khoản quản lý xem được.</li>`}
+    ${TRANG_AN.includes('thumuc') ? '' : `<li><b>Thư mục:</b> trang THƯ MỤC hiện cây thư mục gốc (Attachments) như Explorer. Bấm ▸ để bung, bấm tên để mở thẳng thư mục đó trên máy này, gõ ô tìm để tìm theo tên. Cây do app thư mục trên máy gửi lên, tự cập nhật khoảng 15 phút một lần.</li>`}
     <li><b>Chi tiết:</b> chọn một dòng ở DANH MỤC rồi bấm sang trang CHI TIẾT, hoặc bấm đúp dòng đó. Bấm vào chỗ trống ngoài bảng là bỏ chọn. Sửa khách hàng, điện thoại, địa chỉ, hạn, ghi chú rồi bấm Lưu (hoặc Enter, Ctrl+S). Nút Trước, Sau đi lần lượt theo danh sách đang lọc.</li>
     <li><b>Bàn phím:</b> ở DANH MỤC dùng mũi tên lên xuống để đổi dòng, Enter để mở CHI TIẾT. Trong bảng hỏi, Esc để đóng, Tab để sang ô kế.</li>
     <li><b>Xoá công trình tạo nhầm:</b> chỉ quản lý. Chọn dòng, bấm "Xoá", gõ lại mã. Thư mục hồ sơ được chuyển vào 99_TAM - CHO PHAN LOAI\\DA XOA chứ không xoá hẳn. Công trình đã có khoản tiền thì không xoá được.</li>
