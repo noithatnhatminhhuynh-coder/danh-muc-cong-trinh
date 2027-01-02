@@ -4,7 +4,7 @@
 # trong thu muc goc OneDrive cua may nay, roi bao ket qua.
 # Cai dat: chay CaiDat.cmd (1 lan moi may).
 # =====================================================================
-$PhienBan = '1.4'
+$PhienBan = '1.5'
 $ErrorActionPreference = 'Stop'
 $KiemThu = [bool]$env:NM_KIEM_THU   # chi dung khi kiem thu tu dong
 if (-not $KiemThu) { Add-Type -AssemblyName System.Windows.Forms, System.Drawing, System.Security }
@@ -216,6 +216,83 @@ function GuiCay([switch]$Ngay) {
     } catch { GhiNhatKy ('Không gửi được cây thư mục: ' + $_.Exception.Message) }
 }
 
+# ---------------- Sao luu moi tuan ----------------
+# Chi may ghi trong cai_dat.may_sao_luu lam (server quyet dinh: can_sao_luu). Moi ban la 1 file zip gom:
+#   dulieu.json  nguyen van du lieu server tra ve, dung de phuc hoi
+#   *.csv        tung bang, mo bang Excel de xem
+$ThuMucSaoLuu = Join-Path $Goc ('00_QUY TAC VA MAU\_SAO LUU\APP WEB'.Replace('\', [IO.Path]::DirectorySeparatorChar))
+$GiuNgay = 92; $GiuItNhat = 4
+$script:LanSaoLuu = [datetime]::MinValue
+
+# ConvertFrom-Json cua Windows PowerShell 5.1 gioi han 2 MB nen dung thang JavaScriptSerializer
+function DocJson([string]$s) {
+    if ($PSVersionTable.PSVersion.Major -ge 6) { return ($s | ConvertFrom-Json -AsHashtable) }
+    Add-Type -AssemblyName System.Web.Extensions
+    $js = New-Object System.Web.Script.Serialization.JavaScriptSerializer
+    $js.MaxJsonLength = [int]::MaxValue
+    return $js.DeserializeObject($s)
+}
+
+function DonSaoLuuCu {
+    $ds = @(Get-ChildItem -LiteralPath $ThuMucSaoLuu -File | Where-Object { $_.Name -match '^SAO-LUU_\d{4}-\d{2}-\d{2}\.zip$' } | Sort-Object Name -Descending)
+    $moc = 'SAO-LUU_' + (Get-Date).AddDays(-$GiuNgay).ToString('yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture) + '.zip'
+    foreach ($f in @($ds | Select-Object -Skip $GiuItNhat)) {
+        if ([string]::CompareOrdinal($f.Name, $moc) -lt 0) { Remove-Item -LiteralPath $f.FullName -Force; GhiNhatKy ('Xoá bản sao lưu cũ ' + $f.Name) }
+    }
+}
+
+function SaoLuu {
+    if (((Get-Date) - $script:LanSaoLuu).TotalMinutes -lt 60) { return }
+    $script:LanSaoLuu = Get-Date
+    $tam = Join-Path $ThuMucApp 'saoluu_tam'
+    try {
+        if ((Rpc 'can_sao_luu' @{ p_may = $TenMay }) -ne $true) { return }
+        $ProgressPreference = 'SilentlyContinue'   # thanh tien do lam Invoke-WebRequest cham han
+        if (Test-Path -LiteralPath $tam) { Remove-Item -LiteralPath $tam -Recurse -Force }
+        [void][IO.Directory]::CreateDirectory($tam)
+        $json = Join-Path $tam 'dulieu.json'
+        $h = @{ apikey = $CH.SupabaseKey; Authorization = 'Bearer ' + $script:Token }
+        Invoke-WebRequest -UseBasicParsing -Method POST -Uri ($CH.SupabaseUrl.TrimEnd('/') + '/rest/v1/rpc/sao_luu') -Headers $h -Body '{}' -ContentType 'application/json; charset=utf-8' -TimeoutSec 120 -OutFile $json
+        $d = DocJson ([IO.File]::ReadAllText($json, [Text.Encoding]::UTF8))
+        $bom = New-Object Text.UTF8Encoding($true)
+        $tong = 0
+        foreach ($t in @($d['so_dong'].Keys)) {
+            $dong = @($d['bang'][$t])
+            if ($dong.Count -ne [int]$d['so_dong'][$t]) { throw ('Bảng ' + $t + ' thiếu dòng') }
+            $tong += $dong.Count
+            if ($dong.Count -eq 0) { continue }
+            $hang = foreach ($x in $dong) {
+                $o = [ordered]@{}
+                foreach ($k in $x.Keys) {
+                    $v = $x[$k]
+                    $o[$k] = if ($null -ne $v -and $v -isnot [string] -and $v -is [Collections.IEnumerable]) { ConvertTo-Json -InputObject $v -Depth 9 -Compress } else { $v }
+                }
+                [pscustomobject]$o
+            }
+            [IO.File]::WriteAllLines((Join-Path $tam ($t + '.csv')), [string[]]@($hang | ConvertTo-Csv -NoTypeInformation -UseCulture), $bom)
+        }
+        if (@($d['bang']['cong_trinh']).Count -eq 0) { throw 'Danh mục trống, không sao lưu' }
+        $ten = 'SAO-LUU_' + (Get-Date).ToString('yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture) + '.zip'
+        $zip = Join-Path $ThuMucApp $ten
+        if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force }
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        [IO.Compression.ZipFile]::CreateFromDirectory($tam, $zip)
+        [void][IO.Directory]::CreateDirectory($ThuMucSaoLuu)
+        $dich = Join-Path $ThuMucSaoLuu $ten
+        Copy-Item -LiteralPath $zip -Destination $dich -Force
+        if ((Get-FileHash -LiteralPath $zip).Hash -ne (Get-FileHash -LiteralPath $dich).Hash) { throw 'File chép sang OneDrive không khớp' }
+        Remove-Item -LiteralPath $zip -Force
+        Rpc 'bao_sao_luu' @{ p_may = $TenMay; p_file = $ten } | Out-Null
+        GhiNhatKy ('Sao lưu ' + $ten + ': ' + $tong + ' dòng')
+        DonSaoLuuCu
+    } catch {
+        GhiNhatKy ('Không sao lưu được: ' + $_.Exception.Message)
+        $Bieu.ShowBalloonTip(5000, 'Thư mục hồ sơ: chưa sao lưu được', ($_.Exception.Message + ' Một tiếng nữa app tự thử lại.'), 'Warning')
+    } finally {
+        if (Test-Path -LiteralPath $tam) { Remove-Item -LiteralPath $tam -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+}
+
 # ---------------- Giao thuc nhatminh-hoso khong bat cua so CMD ----------------
 # Mo qua wscript (khong co cua so) -> powershell an -> MoHoSo.ps1
 function DangKyGiaoThuc {
@@ -274,6 +351,7 @@ function MotLuot {
         $script:Loi = $null
         $Bieu.Text = 'App thư mục ' + $PhienBan + ': đang chạy (' + $TenMay + ')'
         GuiCay
+        SaoLuu
         if (-not $KiemThu) { TuCapNhat }
     } catch {
         if ($script:Loi -ne $_.Exception.Message) { GhiNhatKy ('Mất kết nối: ' + $_.Exception.Message) }
