@@ -198,5 +198,49 @@
     return null;
   }
 
-  goc.DocExcel = { docBangGia, docFile, docTrang, tuExcelJS, bo, so };
+  /* File theo doi mua vat tu: moi cua hang moi nam 1 trang (TÊN CỬA HÀNG 2026), cot NGÀY / THÀNH TIỀN / TỔNG.
+     Moi phieu bat dau o dong co ngay. Tra ve [{ trang, nam, ten, dau, phieu: [{ dong, ngay, mon, tien, lech, vat, ghi }] }] */
+  const iso = t => new Date(t).toISOString().slice(0, 10);
+  function docVatTu(luoi) {
+    return luoi.filter(t => !t.an).map(t => {
+      const i = t.d.slice(0, 10).findIndex(r => { const h = r.map(bo); return h.some(x => x === 'ngay') && h.includes('thanh tien') && h.includes('tong'); });
+      const nam = +(t.ten.match(/20\d\d/) || [0])[0]; if (i < 0 || !nam) return null;
+      const h = t.d[i].map(bo), cN = h.indexOf('ngay'), cT = h.indexOf('tong'), cTT = h.indexOf('thanh tien'), cM = h.findIndex(x => /^(ten|mat hang)/.test(x));
+      let truoc = Date.UTC(nam, 0, 1); const phieu = []; let p = null;
+      // o ngay hay bi dao ngay/thang: lay cach doc gan phieu truoc nhat. Ngay go chu (18/04/2026) thi ro rang
+      const docNgay = v => {
+        const m = typeof v === 'string' && v.trim().match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);
+        if (m) { const x = Date.UTC(+m[3], m[2] - 1, +m[1]); return new Date(x).getUTCDate() === +m[1] ? x : null; }
+        const a = typeof v === 'number' && v > 36526 && v < 73051 ? Date.UTC(1899, 11, 30) + Math.floor(v) * 864e5 : typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v) ? Date.parse(v) : null;
+        if (a == null) return null;
+        const d = new Date(a), b = d.getUTCDate() <= 12 ? Date.UTC(d.getUTCFullYear(), d.getUTCDate() - 1, d.getUTCMonth() + 1) : a;
+        return Math.abs(b - truoc) < Math.abs(a - truoc) ? b : a;
+      };
+      t.d.slice(i + 1).forEach((r, k) => {
+        const dong = i + 2 + k, ng = docNgay(r[cN]), tong = so(r[cT]);
+        if (ng != null || (p && p.tong != null && tong)) { if (ng != null) truoc = ng; p = { dong, ngay: iso(truoc), ten: [], tong: null, cong: 0, chu: [] }; phieu.push(p); }
+        if (!p) return;
+        if (tong) p.tong = tong;
+        p.cong += so(r[cTT]) || 0;
+        if (cM >= 0 && chu(r[cM]) && chu(r[cM]) !== '0') p.ten.push(chu(r[cM]));
+        r.forEach((v, c) => { if (c >= cT && typeof v === 'string' && so(v) == null && chu(v)) p.chu.push(v.trim()); });
+      });
+      // TỔNG cua 1 phieu doi khi gom ca phieu ngay sau (phieu sau de trong TỔNG): gop lai, khong tinh 2 lan
+      for (let k = 0; k + 1 < phieu.length; k++) {
+        const a = phieu[k]; let c = a.cong, j = k + 1; if (a.tong == null || !(a.cong < a.tong)) continue;
+        while (j < phieu.length && phieu[j].tong == null && c < a.tong) c += phieu[j++].cong;
+        if (j > k + 1 && Math.abs(c - a.tong) < 1) { phieu.splice(k + 1, j - k - 1).forEach(x => { a.ten.push(...x.ten); a.chu.push(...x.chu); }); a.cong = c; }
+      }
+      return {
+        trang: t.ten, nam, ten: t.ten.replace(/20\d\d/, '').replace(/\s+/g, ' ').trim(), dau: t.d[i].slice(cT + 1).map(chu).join(' '),
+        phieu: phieu.map(p => {
+          const ghi = p.chu.join('\n'), v = ghi.match(/vat[^=\n]*=\s*([\d.,]+)/i), tien = Math.round(p.tong ?? p.cong);
+          return { dong: p.dong, ngay: p.ngay, tien, lech: p.tong != null && p.cong && Math.abs(p.tong - p.cong) > 1 ? Math.round(p.cong) : null, ghi,
+            vat: v ? Number(v[1].replace(/\D/g, '')) || 0 : 0, mon: p.ten.slice(0, 3).join(', ') + (p.ten.length > 3 ? ` và ${p.ten.length - 3} món khác` : '') };
+        }).filter(p => p.tien)
+      };
+    }).filter(Boolean);
+  }
+
+  goc.DocExcel = { docVatTu, docBangGia, docFile, docTrang, tuExcelJS, bo, so };
 })(typeof window !== 'undefined' ? window : module.exports);
