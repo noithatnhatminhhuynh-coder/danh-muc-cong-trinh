@@ -203,6 +203,26 @@ td.xuong{white-space:normal;min-width:150px}td.tenmon{white-space:normal;min-wid
   .dmphai{margin-left:0}
 }
 .hoso.khoa{opacity:.4;cursor:not-allowed;text-decoration:none}
+/* TINH GIA tren web */
+.tg-ct{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--mo)}.tg-ct #tgCT{max-width:340px}.tg-ct #tgLoi{width:64px;padding:7px;border:1px solid var(--vien);border-radius:7px;text-align:right}
+.tg-khung{max-height:calc(100vh - 150px)}#tgBang{table-layout:fixed;width:max-content;border-collapse:separate;border-spacing:0;font-size:13px}
+#tgBang th{cursor:default;color:var(--chu);box-shadow:none;border-bottom:1px solid var(--vien);border-right:1px solid #fff}#tgBang .tg-n th{height:28px;padding:3px 8px;top:0;z-index:3;font-size:12px}#tgBang .tg-n span{position:sticky;left:390px}
+#tgBang .tg-c2 th{top:28px;z-index:3;padding:5px 6px;white-space:normal;vertical-align:bottom;font-size:12px;line-height:1.25}
+#tgBang td{padding:0;max-width:none;height:40px;border-right:1px solid #EEF2F8;background:#fff}#tgBang tr:focus-within td{background:#F3F8FF}
+#tgBang input,#tgBang textarea{width:100%;height:40px;border:0;background:transparent;padding:3px 6px;border-radius:0;display:block;color:var(--chu);resize:none;font-size:13px}#tgBang textarea{line-height:1.3;height:40px}
+#tgBang textarea:focus{position:relative;z-index:2;height:110px;background:#fff;margin-bottom:-70px}
+#tgBang input:focus,#tgBang textarea:focus{outline:2px solid var(--xanh);outline-offset:-2px}
+#tgBang .so,#tgBang .tg-c{text-align:right;font-variant-numeric:tabular-nums}#tgBang .tg-c{padding:0 6px;color:var(--mo)}#tgBang .tu{color:var(--mo)}#tgBang .dam{font-weight:700;color:var(--chu)}
+#tgBang .tay{background:#FFE3C2;color:#7A3E00}#tgBang .thieu,.tg-gia .thieu{background:#FDE0E0}#tgBang .sai{background:#FDE0E0;color:var(--do)}#tgBang .thieu::placeholder{color:var(--do);font-size:11.5px}
+#tgBang .tg-stt{text-align:center;color:var(--mo);font-size:12px;line-height:1.2}.tg-stt button{border:0;background:transparent;color:var(--mo);cursor:pointer;padding:1px 5px;font-size:14px}.tg-stt button:hover{color:var(--xanh)}
+#tgBang th:nth-child(1),#tgBang .tg-stt{position:sticky;left:0;z-index:2}#tgBang tr>td:nth-child(2){position:sticky;left:52px;z-index:2}#tgBang tr>td:nth-child(3){position:sticky;left:172px;z-index:2;box-shadow:2px 0 0 var(--vien)}
+#tgBang .tg-c2 th:nth-child(1),#tgBang .tg-n th:nth-child(1){z-index:5;background:#F5F8FE}#tgBang .tg-c2 th:nth-child(2){left:52px;z-index:5}#tgBang .tg-c2 th:nth-child(3){left:172px;z-index:5;box-shadow:2px 0 0 var(--vien)}
+#tgBang .tg-loi .tg-stt{background:#FDE0E0}#tgBang.chot td{background:#FAFCFA}
+#tgBang .tg-h{text-align:center;position:relative;cursor:pointer}#tgBang .tg-h:focus{outline:2px solid var(--xanh);outline-offset:-2px}.tg-h img{max-width:54px;max-height:38px;display:inline-block;vertical-align:middle}.tg-them{color:#9AB;font-size:18px}
+.tg-bo{display:none;position:absolute;right:0;top:0;border:0;background:#fffd;color:var(--do);font-weight:700;cursor:pointer;padding:0 5px}.tg-h:hover .tg-bo,.tg-h:focus .tg-bo{display:block}
+#tgPhong{position:fixed;z-index:15;background:#fff;border:1px solid var(--vien);border-radius:8px;box-shadow:0 8px 30px #0005;padding:6px;pointer-events:none}#tgPhong img{display:block;max-width:min(520px,70vw);max-height:70vh;min-width:160px}
+.tg-gia td{max-width:none}
+@media(max-width:700px){#tgBang tr>td:nth-child(2),#tgBang .tg-c2 th:nth-child(2){position:static}#tgBang .tg-c2 th:nth-child(2){position:sticky;left:auto;z-index:3}#tgBang .tg-stt,#tgBang th:nth-child(1){position:static}#tgBang tr>td:nth-child(3),#tgBang .tg-c2 th:nth-child(3){left:0}#tgBang .tg-n span{left:10px}}
 </style>
 </head>
 <body>
@@ -214,7 +234,7 @@ td.xuong{white-space:normal;min-width:150px}td.tenmon{white-space:normal;min-wid
    - Co file config.js (SUPABASE_URL, SUPABASE_KEY) -> dung du lieu that.
    - Khong co -> che do chay thu (du lieu nap tu DU_LIEU_THU, khong luu).
    ===================================================================== */
-const PHIEN_BAN = '1.26';
+const PHIEN_BAN = '1.27';
 const $ = (s, g = document) => g.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const tien = v => v == null || v === '' ? '' : Number(v).toLocaleString('vi-VN');
@@ -228,6 +248,8 @@ function tenNganChuan(s) {
 }
 
 /* ---------------- Lop du lieu ---------------- */
+// cong trinh vua tinh trong Excel vua chot tren web thi chi lay phan web, khong cong 2 lan
+function bo2Nguon(ds) { const w = new Set(ds.filter(x => x.nguon === 'web').map(x => x.ma_ct)); return w.size ? ds.filter(x => x.nguon === 'web' || !w.has(x.ma_ct)) : ds; }
 let api;          // doi tuong thao tac du lieu (that hoac chay thu)
 let S = {         // trang thai giao dien
   trang: 'danhmuc', ds: [], dm: { trangThai: [], doiTac: [], mau: [] }, may: [],
@@ -342,11 +364,25 @@ async function apiSupabase(cfg) {
       const ds = [];
       for (let tu = 0; ; tu += 1000) {
         let q = sb.from('bang_gia').select('*').order('doi_tac').order('dong').order('id').range(tu, tu + 999); if (ma) q = q.eq('ma_ct', ma);
-        const r = loi(await q); ds.push(...r); if (r.length < 1000) return ds;
+        const r = loi(await q); ds.push(...r); if (r.length < 1000) return bo2Nguon(ds);
       }
     },
     async bangGiaFile() { return loi(await sb.from('bang_gia_file').select('*')); },
     async napBangGia(dt, dong, file) { return loi(await sb.rpc('nap_bang_gia', { p_doi_tac: dt, p_dong: dong, p_file: file })); },
+    // TINH GIA tren web: chi quan ly doc duoc cac bang nay
+    async tgMon(ma) { return loi(await sb.from('tinh_gia').select('*').eq('ma_ct', ma).order('thu_tu').order('id')); },
+    async tgCo() { const m = new Map(); for (let tu = 0; ; tu += 1000) { const r = loi(await sb.from('tinh_gia').select('ma_ct,chot').order('id').range(tu, tu + 999)); r.forEach(x => m.set(x.ma_ct, x)); if (r.length < 1000) return [...m.values()]; } },
+    async tgThem(ds) { return loi(await sb.from('tinh_gia').insert(ds).select()); },
+    async tgSua(id, phien, du_lieu) { return loi(await sb.from('tinh_gia').update({ du_lieu }).eq('id', id).eq('phien', phien).select('phien'))[0] || null; },
+    async tgXoa(id) { loi(await sb.from('tinh_gia').delete().eq('id', id).select('id')); },
+    async tgChot(ma, chot, dong) { return loi(await sb.rpc('chot_tinh_gia', { p_ma: ma, p_chot: chot, p_dong: dong })); },
+    async tgHinh(mon) { return loi(await sb.from('tinh_gia_hinh').select('anh').eq('mon', mon))[0]?.anh || null; },
+    async tgHinhLuu(mon, anh) { loi(anh ? await sb.from('tinh_gia_hinh').upsert({ mon, anh }) : await sb.from('tinh_gia_hinh').delete().eq('mon', mon)); },
+    async tgGia() { return loi(await sb.from('gia_vat_tu').select('*').order('id').limit(1000)); },
+    async tgGiaLuu(id, cot) { const r = loi(id ? await sb.from('gia_vat_tu').update(cot).eq('id', id).select() : await sb.from('gia_vat_tu').insert(cot).select()); if (!r.length) throw new Error('Mã này không còn, tải lại trang.'); return r[0]; },
+    async tgGiaXoa(id) { loi(await sb.from('gia_vat_tu').delete().eq('id', id)); },
+    async tgLoi(dt) { return Number(loi(await sb.from('tinh_gia_dt').select('loi').eq('doi_tac', dt))[0]?.loi || 0); },
+    async tgLoiLuu(dt, v) { loi(await sb.from('tinh_gia_dt').upsert({ doi_tac: dt, loi: v })); },
     async congNo() { return loi(await sb.from('cong_no_cho').select('*').order('chac', { ascending: false }).order('dong')); },
     async xepCongNo(id, ma, ma_dh) { return loi(await sb.rpc('xep_cong_no', { p_id: id, p_ma: ma, p_ma_dh: ma_dh })); },
     async boCongNo(id, viec) { return loi(await sb.rpc('bo_cong_no', { p_id: id, p_viec: viec })); },
@@ -397,6 +433,9 @@ function apiChayThu(D) {
   const dh = D.don_hang.map(x => ({ ...x })), tt = D.thanh_toan.map(x => ({ ...x })), viec = [], nk = [], mon = [], no = (D.cong_no_cho || []).map(x => ({ ...x }));
   const ghiNk = (ma, nhom, thao_tac, chi_tiet) => nk.push({ id: nk.length + 1, luc: new Date().toISOString(), ai: 'Bạn (thử)', ma, nhom, thao_tac, chi_tiet });
   let idViec = 0, nghe = () => {}, vaiTro = 'quan_ly', bg = [], bgFile = [];
+  // gia vat tu, % loi cua ban chay thu la so dat ra, khong phai gia that
+  const tg = [], tgAnh = new Map(), tgGiaDs = [['van', 'Ván thử A', 500000], ['van', 'Ván thử B', null], ['acrylic', 'Acrylic thử', 1000000], ['hau', 'Hậu thử', 300000], ['ban_le', 'Bản lề', 10000], ['ban_le', 'Rãnh lùa', null], ['ray', 'Ray bi', 50000], ['tay_nam', 'Tay nắm', 20000], ['khoa', 'Khoá', 30000]].map(([nhom, ten, gia], i) => ({ id: i + 1, nhom, ten, gia, ghi_chu: null }));
+  let tgId = 100, tgLoiV = .2; const tgQL = () => { if (vaiTro !== 'quan_ly') throw new Error('Chỉ quản lý xem được tính giá'); };
   const dm = { trangThai: D.trang_thai, doiTac: D.doi_tac, mau: D.mau_thu_muc };
   const may = [{ may: 'MAY-NHA (giả lập)', lan_cuoi: new Date().toISOString() }];
   const tinhDh = d => {
@@ -482,13 +521,30 @@ function apiChayThu(D) {
       Object.assign(d, hd ? { gia_tri_truoc_vat: p.p_gia_tri, file_hd: p.p_file } : { gia_tri_qt: p.p_gia_tri, file_qt: p.p_file }, { tien_vat_nhap: null });
       if (!hd && p.p_gia_tri_hd != null) d.gia_tri_truoc_vat = p.p_gia_tri_hd; if (p.p_vat != null) d.vat = p.p_vat; nghe(); return p.p_dong.length;
     },
-    async bangGia(ma) { return ['quan_ly', 'may'].includes(vaiTro) ? bg.filter(x => !ma || x.ma_ct === ma) : []; },
+    async bangGia(ma) { return ['quan_ly', 'may'].includes(vaiTro) ? bo2Nguon(bg.filter(x => !ma || x.ma_ct === ma)) : []; },
     async bangGiaFile() { return ['quan_ly', 'may'].includes(vaiTro) ? bgFile : []; },
     async napBangGia(dt, dong, file) {
       if (vaiTro !== 'quan_ly') throw new Error('Chỉ quản lý nạp được bảng giá');
       bg = bg.filter(x => x.doi_tac !== dt).concat(dong.map((x, i) => ({ ...x, id: Date.now() + i, doi_tac: dt })));
       bgFile = bgFile.filter(x => x.doi_tac !== dt).concat({ doi_tac: dt, ten_file: file, so_mon: dong.length, luc: new Date().toISOString(), ai: 'Bạn (thử)' }); return dong.length;
     },
+    async tgMon(ma) { tgQL(); return tg.filter(x => x.ma_ct === ma).sort((a, b) => a.thu_tu - b.thu_tu || a.id - b.id).map(x => structuredClone(x)); },
+    async tgCo() { tgQL(); return [...new Map(tg.map(x => [x.ma_ct, { ma_ct: x.ma_ct, chot: x.chot }])).values()]; },
+    async tgThem(ds) { tgQL(); return ds.map(x => { const m = { id: ++tgId, phien: 1, chot: false, khoa: null, ...structuredClone(x) }; tg.push(m); return structuredClone(m); }); },
+    async tgSua(id, phien, d) { tgQL(); const m = tg.find(x => x.id === id && x.phien === phien); if (!m) return null; if (m.chot) throw new Error('Món này đã chốt giá.'); m.du_lieu = structuredClone(d); m.phien++; return { phien: m.phien }; },
+    async tgXoa(id) { tgQL(); const i = tg.findIndex(x => x.id === id); if (i >= 0) tg.splice(i, 1); },
+    async tgChot(ma, chot, dong) {
+      tgQL(); const ds = tg.filter(x => x.ma_ct === ma); if (chot && (ds.length !== dong.length || ds.some(m => !dong.some(x => x.id === m.id && x.phien === m.phien)))) throw new Error('Máy khác vừa sửa công trình này. Tải lại trang rồi chốt lại.');
+      ds.forEach(m => { m.chot = chot; m.khoa = chot ? dong.find(x => x.id === m.id).khoa : null; m.phien++; }); bg = bg.filter(x => !(x.ma_ct === ma && x.nguon === 'web')); const c = ct.find(x => x.ma === ma);
+      if (chot) bg = bg.concat(dong.map(({ khoa, phien, ...x }, i) => ({ ...x, dong: i + 1, ma_ct: ma, doi_tac: c.doi_tac, cong_trinh: c.ten_ngan, bo: false, nguon: 'web' }))); return ds.length;
+    },
+    async tgHinh(id) { return tgAnh.get(id) || null; },
+    async tgHinhLuu(id, a) { tgQL(); if (a) tgAnh.set(id, a); else tgAnh.delete(id); },
+    async tgGia() { tgQL(); return tgGiaDs.map(x => ({ ...x })); },
+    async tgGiaLuu(id, cot) { tgQL(); let x = tgGiaDs.find(g => g.id === id); if (x) Object.assign(x, cot); else tgGiaDs.push(x = { id: ++tgId, ...cot }); return { ...x }; },
+    async tgGiaXoa(id) { tgQL(); tgGiaDs.splice(tgGiaDs.findIndex(g => g.id === id), 1); },
+    async tgLoi() { tgQL(); return tgLoiV; },
+    async tgLoiLuu(dt, v) { tgQL(); tgLoiV = v; },
     async congNo() { return no.map(x => ({ ...x })); },
     async xepCongNo(id, ma, ma_dh) {
       const x = no.find(k => k.id === id), g = x.truoc_vat ?? x.tong_cong, them = !ma_dh;
@@ -650,7 +706,7 @@ async function xemBanMoi() {
 /* ----- Nho trang dang xem, bo loc; nut Back / F5 khong mat cho ----- */
 const LUU_LOC = ['loc', 'sapXep', 'moNam', 'namTH', 'locLS'];
 function ghiDiaChi() {
-  const h = '#' + S.trang + (S.trang === 'chitiet' && S.chiTiet ? '/' + S.chiTiet : '');
+  const h = '#' + S.trang + (S.trang === 'chitiet' && S.chiTiet ? '/' + S.chiTiet : S.trang === 'tinhgia' && S.tgMa ? '/' + S.tgMa : '');
   try {
     sessionStorage.setItem('dmct', JSON.stringify(Object.fromEntries(LUU_LOC.map(k => [k, S[k]]))));
     if (location.hash !== h) history[location.hash ? 'pushState' : 'replaceState'](null, '', h);
@@ -659,18 +715,18 @@ function ghiDiaChi() {
 function docDiaChi(dau) {
   if (dau) try { const l = JSON.parse(sessionStorage.getItem('dmct') || '{}'); LUU_LOC.forEach(k => { if (l[k]) S[k] = l[k]; }); } catch (e) {}
   const [t, ma] = decodeURIComponent(location.hash.slice(1)).split('/');
-  if (TRANG.some(([k]) => k === t)) { S.trang = t; if (t === 'chitiet' && ma) S.chiTiet = S.chon = ma; }
+  if (TRANG.some(([k]) => k === t)) { S.trang = t; if (t === 'chitiet' && ma) S.chiTiet = S.chon = ma; if (t === 'tinhgia' && ma && ma !== S.tgMa) { S.tgMa = ma; S.tg = null; } }
   else if (!dau) S.trang = 'danhmuc';
 }
 window.addEventListener('popstate', async () => {
   if (!$('#app')) return;
-  const ve0 = '#' + S.trang + (S.trang === 'chitiet' && S.chiTiet ? '/' + S.chiTiet : '');
+  const ve0 = '#' + S.trang + (S.trang === 'chitiet' && S.chiTiet ? '/' + S.chiTiet : S.trang === 'tinhgia' && S.tgMa ? '/' + S.tgMa : '');
   if ($('.phu')) { history.pushState(null, '', ve0); return thongBao('Đóng bảng đang mở trước.'); }
   const dich = location.hash;
-  if (S.suaDo) { history.pushState(null, '', ve0); if (!(await roiTrang())) return; history.pushState(null, '', dich); }
+  if (S.suaDo || tgConDo()) { history.pushState(null, '', ve0); if (!(await roiTrang())) return; history.pushState(null, '', dich); }
   docDiaChi(); ve();
 });
-window.addEventListener('beforeunload', e => { if (S.suaDo && !S.moApp) e.preventDefault(); });
+window.addEventListener('beforeunload', e => { if ((S.suaDo || tgConDo()) && !S.moApp) e.preventDefault(); });
 
 /* ----- Ve lai ma khong dung lai tu dau: chi sua cho khac, nen giu cho cuon, o dang go, con tro ----- */
 const HAM = ['onclick', 'ondblclick', 'onchange', 'oninput', 'onkeydown', 'onfocus', 'onblur', 'ondragover', 'ondragleave', 'ondrop', 'ondragstart', 'ondragend'];
@@ -721,8 +777,9 @@ function nhoCuon() {
 }
 
 /* ---------------- Ve giao dien ---------------- */
-const TRANG = [['danhmuc', 'Danh mục'], ['chitiet', 'Chi tiết'], ['thumuc', 'Thư mục'], ['tonghop', 'Tổng hợp'], ['banggia', 'Bảng giá'], ['xepno', 'Xếp công nợ'], ['lichsu', 'Lịch sử'], ['huongdan', 'Hướng dẫn']];
+const TRANG = [['danhmuc', 'Danh mục'], ['chitiet', 'Chi tiết'], ['thumuc', 'Thư mục'], ['tonghop', 'Tổng hợp'], ['banggia', 'Bảng giá'], ['tinhgia', 'Tính giá'], ['xepno', 'Xếp công nợ'], ['lichsu', 'Lịch sử'], ['huongdan', 'Hướng dẫn']];
 const CHI_QL = ['xepno', 'banggia'];
+const CHI_MINH_QL = ['tinhgia']; // co gia von, loi: tai khoan may cung khong thay
 // bang tinh gia Excel chung: moi doi tac 1 file. Doi tac nao co file thi them ma vao day
 const THU_MUC_TG = '08_TINH GIA THEO DOI TAC', CO_TINH_GIA = ['PA', 'AT', 'TP', 'KL', 'GV'];
 const tenVaiTro = { quan_ly: 'Quản lý', nhap_lieu: 'Nhập liệu', xem: 'Chỉ xem', may: 'Máy nội bộ (chỉ xem, đã khoá nút)' };
@@ -752,8 +809,9 @@ function veMay() {
 function ve() {
   khungApp();
   $('#ai').textContent = `${S.toi.ten} · ${tenVaiTro[S.toi.vai_tro]}`;
-  if (CHI_QL.includes(S.trang) && !xemTien()) S.trang = 'danhmuc';
-  const navMoi = TRANG.filter(([k]) => !CHI_QL.includes(k) || xemTien()).map(([k, t]) => `<button data-t="${k}" class="${S.trang === k ? 'on' : ''}">${t}</button>`).join('');
+  if (CHI_QL.includes(S.trang) && !xemTien() || CHI_MINH_QL.includes(S.trang) && !laQL()) S.trang = 'danhmuc';
+  if (!laQL()) S.tg = null;
+  const navMoi = TRANG.filter(([k]) => CHI_MINH_QL.includes(k) ? laQL() : !CHI_QL.includes(k) || xemTien()).map(([k, t]) => `<button data-t="${k}" class="${S.trang === k ? 'on' : ''}">${t}</button>`).join('');
   capNhat($('#nav'), navMoi);
   $('#nav').onclick = async e => {
     const b = e.target.closest('button'); if (!b || !(await roiTrang())) return;
@@ -765,7 +823,7 @@ function ve() {
   veMay(); nhoCuon();
   if (S.trang === 'chitiet' && !S.chiTiet) S.chiTiet = S.chon || (S.ds[0] && S.ds[0].ma);
   ghiDiaChi();
-  (({ danhmuc: veDanhMuc, chitiet: veChiTiet, thumuc: veThuMuc, tonghop: veTongHop, xepno: veXepNo, banggia: veBangGia, lichsu: veLichSu, huongdan: veHuongDan })[S.trang] || veDanhMuc)();
+  (({ danhmuc: veDanhMuc, chitiet: veChiTiet, thumuc: veThuMuc, tonghop: veTongHop, xepno: veXepNo, banggia: veBangGia, tinhgia: veTinhGia, lichsu: veLichSu, huongdan: veHuongDan })[S.trang] || veDanhMuc)();
 }
 
 function ttLop(ten) { const t = S.dm.trangThai.find(x => x.ten === ten); return 'tt-' + (t ? t.thu_tu - 1 : 3); }
@@ -1161,6 +1219,7 @@ function hoi(tieuDe, chu, nutOK, tc = {}) {
 }
 // roi CHI TIET khi con thay doi chua luu: lan nao cung hoi. true = di tiep duoc
 async function roiTrang() {
+  if (S.trang === 'tinhgia' && !(await tgLuuHet())) { thongBao('Còn món chưa lưu được. Đợi có mạng, hoặc sửa món báo đỏ, rồi hãy rời trang.', 6000); return false; }
   if (!S.suaDo) return true;
   const k = await hoi('Có thay đổi chưa lưu', `Công trình <b>${esc(S.nhap?.ma || '')}</b> đang sửa dở: ${esc(Object.keys(S.nhap?.cot || {}).map(x => (TRUONG_SUA.find(t => t[0] === x) || [x, x])[1]).join(', '))}.`, 'Bỏ thay đổi', { nutHuy: 'Ở lại sửa tiếp', nutThem: 'Lưu rồi đi' });
   if (k === 'them') return S.luuCT();
@@ -1467,7 +1526,7 @@ function ganTienCT(c, dh, tt) {
   if (laMay()) { if (dh.some(d => d.ma_dh === S.monDh)) veMon(dh); return; }
   ganTha(k, (o, f) => hopExcel(c, dh, khoan(o), f));
   // cong trinh da co mon trong BANG GIA: lay thang, khoi chon file
-  api.bangGia(c.ma).then(ds => { ds = ds.filter(x => !x.bo && x.thanh_tien); if (!document.contains(k)) return; if (!ds.length) { $('#ctBG').style.display = 'none'; return; } k._bg = ds; $('#ctBG').textContent = `+ Lấy ${ds.length} món từ bảng tính giá`; $('#ctBG').style.display = ''; }).catch(() => {});
+  api.bangGia(c.ma).then(ds => { ds = ds.filter(x => !x.bo && x.thanh_tien); if (!document.contains(k)) return; if (!ds.length) { $('#ctBG').style.display = 'none'; return; } k._bg = ds; $('#ctBG').textContent = `+ Lấy ${ds.length} món từ ${ds[0].nguon === 'web' ? 'TÍNH GIÁ trên web' : 'bảng tính giá'}`; $('#ctBG').style.display = ''; }).catch(() => {});
   if (dh.some(d => d.ma_dh === S.monDh)) veMon(dh);
 }
 
@@ -2066,6 +2125,7 @@ function veHuongDan() {
     <li><b>Tiền (chỉ quản lý):</b> vào CHI TIẾT công trình. Kéo file báo giá, phụ lục hoặc quyết toán (.xlsx) thả vào phần "Hợp đồng và báo giá", xem lại rồi bấm Lưu: app lấy giá trị và từng món. Có quyết toán thì tiền phải thu tính theo quyết toán. DANH MỤC tách riêng Tổng tiền đơn hàng, VAT và Tổng cộng. "Hẹn đợt thu" để ghi hạn, "Ghi tiền đã thu" khi nhận tiền. Công trình có nhiều hợp đồng, báo giá thì bấm "Ghi thu" ngay ở dòng của khoản đó, hoặc chọn khoản trong bảng ghi thu. Nút "Thu hết số còn lại" điền sẵn số tiền, khỏi gõ. Đợt mới thu một phần thì bấm "Ghi thu tiếp", phần còn thiếu thành một dòng riêng. Tài khoản máy nội bộ xem được tiền nhưng không sửa được; tài khoản khác không thấy tiền.</li>
     <li><b>Tính giá (chỉ quản lý):</b> bấm nút "Tính giá" ở dòng công trình trong DANH MỤC để mở file bảng tính giá của đối tác đó trong Excel. App chép sẵn mã công trình, chỉ việc dán vào cột Mã dự án. Đối tác chưa có file thì nút mờ. Máy phải cài app thư mục.</li>
     <li><b>Bảng giá (chỉ quản lý):</b> trang BẢNG GIÁ so đơn giá đã báo giữa các đối tác. Sửa file Excel xong thì bấm "Nạp từ Excel" để web có giá mới. Công trình đã có món trong bảng giá thì trong CHI TIẾT có nút lấy các món đó làm giá trị báo giá.</li>
+    <li><b>Tính giá trên web (làm thử cho PA, chỉ quản lý):</b> trang TÍNH GIÁ. Chọn công trình, bấm Thêm món rồi gõ như Excel, web tự lưu. Dán được nhiều ô chép từ Excel. Hình thì bấm vào ô Hình rồi Ctrl+V. Ô web tự tính mà gõ đè lên thì đổi màu cam, xoá trống là web tính lại. Xong thì bấm Chốt giá, giá báo mới sang BẢNG GIÁ và CHI TIẾT. Vốn và lời chỉ tài khoản quản lý thấy.</li>
     <li><b>Lấy tiền dự án đã chốt (chỉ quản lý):</b> trong bảng tính giá mẫu gọn, trang DỰ ÁN đổi Tình trạng thành Đã chốt, ghi Giá đã chốt và VAT %, lưu file. Vào BẢNG GIÁ bấm "Nạp từ Excel", web hiện các dự án đó, bấm "Đúng" thì ghi tiền hàng, VAT, tổng cộng vào DANH MỤC. Công trình đã có tiền thì web chỉ báo khớp hay lệch, không cộng thêm.</li>
     <li><b>Xếp công nợ (chỉ quản lý):</b> trang XẾP CÔNG NỢ hiện từng dòng của bảng theo dõi tay. Bấm gợi ý nếu đúng, hoặc kéo dòng thả sang công trình bên phải. Chưa xếp thì chưa tính vào công trình nào. Xếp nhầm thì vào "Đã xếp" bấm Hoàn tác.</li>
     <li><b>Lịch sử:</b> trang LỊCH SỬ ghi lại mọi thao tác (tạo, sửa, chuyển, xoá, thư mục, tiền): ai làm, lúc nào, trên công trình nào. Lọc theo mã, nhóm, người, ngày. Phần tiền chỉ tài khoản quản lý xem được.</li>
@@ -2082,6 +2142,7 @@ function veHuongDan() {
 
 window.addEventListener('DOMContentLoaded', batDau);
 </script>
+<script src="tinh-gia.js?v=1.27"></script>
 <script src="config.js" onerror="void 0"></script>
 </body>
 </html>
