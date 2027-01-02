@@ -203,6 +203,9 @@ td.xuong{white-space:normal;min-width:150px}td.tenmon{white-space:normal;min-wid
   .dmphai{margin-left:0}
 }
 .hoso.khoa{opacity:.4;cursor:not-allowed;text-decoration:none}
+.pt-tong{font-size:34px;font-weight:700;line-height:1.15;font-variant-numeric:tabular-nums;color:var(--do)}
+.pt-dau{display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap;margin:20px 0 8px}.pt-dau h3{margin:0;font-size:17px}.pt-dau .trong{flex:1 1 240px}
+.pt td{white-space:normal;max-width:none}.pt td.so{white-space:nowrap}.pt th{cursor:default}.pt small{display:block;color:var(--mo)}.pt .het{color:var(--xanhlad);font-weight:600}
 /* TINH GIA tren web */
 .tg-ct{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--mo)}.tg-ct #tgCT{max-width:340px}.tg-ct #tgLoi{width:64px;padding:7px;border:1px solid var(--vien);border-radius:7px;text-align:right}
 .tg-khung{max-height:calc(100vh - 150px)}#tgBang{table-layout:fixed;width:max-content;border-collapse:separate;border-spacing:0;font-size:13px}
@@ -234,7 +237,7 @@ td.xuong{white-space:normal;min-width:150px}td.tenmon{white-space:normal;min-wid
    - Co file config.js (SUPABASE_URL, SUPABASE_KEY) -> dung du lieu that.
    - Khong co -> che do chay thu (du lieu nap tu DU_LIEU_THU, khong luu).
    ===================================================================== */
-const PHIEN_BAN = '1.27';
+const PHIEN_BAN = '1.28';
 const $ = (s, g = document) => g.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const tien = v => v == null || v === '' ? '' : Number(v).toLocaleString('vi-VN');
@@ -369,6 +372,13 @@ async function apiSupabase(cfg) {
     },
     async bangGiaFile() { return loi(await sb.from('bang_gia_file').select('*')); },
     async napBangGia(dt, dong, file) { return loi(await sb.rpc('nap_bang_gia', { p_doi_tac: dt, p_dong: dong, p_file: file })); },
+    async phaiTra() {
+      const lay = async (bang, sx) => { const ds = []; for (let tu = 0; ; tu += 1000) { const r = loi(await sb.from(bang).select('*').order(sx).range(tu, tu + 999)); ds.push(...r); if (r.length < 1000) return ds; } };
+      const [ncc, khoan, tra] = await Promise.all([lay('phai_tra_ncc', 'ten'), lay('phai_tra', 'id'), lay('tra_tien', 'id')]); return { ncc, khoan, tra };
+    },
+    async luuPhaiTra(bang, id, cot) { const r = loi(await (id ? sb.from(bang).update(cot).eq('id', id) : sb.from(bang).insert(cot)).select()); if (!r.length) throw new Error('Dòng này không còn, tải lại trang.'); return r; },
+    async xoaPhaiTra(bang, id) { return loi(await sb.from(bang).delete().eq('id', id).select()); },
+    async napPhaiTra(ten, trang, dong, file) { return loi(await sb.rpc('nap_phai_tra', { p_doi_tuong: ten, p_trang: trang, p_dong: dong, p_file: file })); },
     // TINH GIA tren web: chi quan ly doc duoc cac bang nay
     async tgMon(ma) { return loi(await sb.from('tinh_gia').select('*').eq('ma_ct', ma).order('thu_tu').order('id')); },
     async tgCo() { const m = new Map(); for (let tu = 0; ; tu += 1000) { const r = loi(await sb.from('tinh_gia').select('ma_ct,chot').order('id').range(tu, tu + 999)); r.forEach(x => m.set(x.ma_ct, x)); if (r.length < 1000) return [...m.values()]; } },
@@ -433,6 +443,7 @@ function apiChayThu(D) {
   const dh = D.don_hang.map(x => ({ ...x })), tt = D.thanh_toan.map(x => ({ ...x })), viec = [], nk = [], mon = [], no = (D.cong_no_cho || []).map(x => ({ ...x }));
   const ghiNk = (ma, nhom, thao_tac, chi_tiet) => nk.push({ id: nk.length + 1, luc: new Date().toISOString(), ai: 'Bạn (thử)', ma, nhom, thao_tac, chi_tiet });
   let idViec = 0, nghe = () => {}, vaiTro = 'quan_ly', bg = [], bgFile = [];
+  const pt = { id: 100, ncc: [], khoan: [], tra: [], ...(D.phai_tra || {}) };
   // gia vat tu, % loi cua ban chay thu la so dat ra, khong phai gia that
   const tg = [], tgAnh = new Map(), tgGiaDs = [['van', 'Ván thử A', 500000], ['van', 'Ván thử B', null], ['acrylic', 'Acrylic thử', 1000000], ['hau', 'Hậu thử', 300000], ['ban_le', 'Bản lề', 10000], ['ban_le', 'Rãnh lùa', null], ['ray', 'Ray bi', 50000], ['tay_nam', 'Tay nắm', 20000], ['khoa', 'Khoá', 30000]].map(([nhom, ten, gia], i) => ({ id: i + 1, nhom, ten, gia, ghi_chu: null }));
   let tgId = 100, tgLoiV = .2; const tgQL = () => { if (vaiTro !== 'quan_ly') throw new Error('Chỉ quản lý xem được tính giá'); };
@@ -527,6 +538,17 @@ function apiChayThu(D) {
       if (vaiTro !== 'quan_ly') throw new Error('Chỉ quản lý nạp được bảng giá');
       bg = bg.filter(x => x.doi_tac !== dt).concat(dong.map((x, i) => ({ ...x, id: Date.now() + i, doi_tac: dt })));
       bgFile = bgFile.filter(x => x.doi_tac !== dt).concat({ doi_tac: dt, ten_file: file, so_mon: dong.length, luc: new Date().toISOString(), ai: 'Bạn (thử)' }); return dong.length;
+    },
+    async phaiTra() { return ['quan_ly', 'may'].includes(vaiTro) ? JSON.parse(JSON.stringify(pt)) : { ncc: [], khoan: [], tra: [] }; },
+    async luuPhaiTra(bang, id, cot) {
+      if (vaiTro !== 'quan_ly') throw new Error('Chỉ quản lý sửa được tiền');
+      const ds = pt[bang === 'phai_tra' ? 'khoan' : 'tra']; if (id) Object.assign(ds.find(x => x.id === id), cot); else ds.push({ id: id = ++pt.id, ...cot }); return [{ id }];
+    },
+    async xoaPhaiTra(bang, id) { const k = bang === 'phai_tra' ? 'khoan' : 'tra'; pt[k] = pt[k].filter(x => x.id !== id); if (k === 'khoan') pt.tra = pt.tra.filter(x => x.phai_tra_id !== id); },
+    async napPhaiTra(ten, trang, dong, file) {
+      if (!pt.ncc.some(x => x.ten === ten)) pt.ncc.push({ ten, trang: null, dong: 0 });
+      pt.khoan = pt.khoan.filter(x => !(x.nhom === 'vat_tu' && x.doi_tuong === ten && trang.includes(x.excel_trang)));
+      dong.forEach(x => pt.khoan.push({ id: ++pt.id, nhom: 'vat_tu', doi_tuong: ten, noi_dung: x.noi_dung, ngay: x.ngay, so_tien: x.so_tien, excel_trang: x.trang, excel_dong: x.dong, ten_file: file })); return dong.length;
     },
     async tgMon(ma) { tgQL(); return tg.filter(x => x.ma_ct === ma).sort((a, b) => a.thu_tu - b.thu_tu || a.id - b.id).map(x => structuredClone(x)); },
     async tgCo() { tgQL(); return [...new Map(tg.map(x => [x.ma_ct, { ma_ct: x.ma_ct, chot: x.chot }])).values()]; },
@@ -777,8 +799,8 @@ function nhoCuon() {
 }
 
 /* ---------------- Ve giao dien ---------------- */
-const TRANG = [['danhmuc', 'Danh mục'], ['chitiet', 'Chi tiết'], ['thumuc', 'Thư mục'], ['tonghop', 'Tổng hợp'], ['banggia', 'Bảng giá'], ['tinhgia', 'Tính giá'], ['xepno', 'Xếp công nợ'], ['lichsu', 'Lịch sử'], ['huongdan', 'Hướng dẫn']];
-const CHI_QL = ['xepno', 'banggia'];
+const TRANG = [['danhmuc', 'Danh mục'], ['chitiet', 'Chi tiết'], ['thumuc', 'Thư mục'], ['tonghop', 'Tổng hợp'], ['banggia', 'Bảng giá'], ['tinhgia', 'Tính giá'], ['xepno', 'Xếp công nợ'], ['phaitra', 'Phải trả'], ['lichsu', 'Lịch sử'], ['huongdan', 'Hướng dẫn']];
+const CHI_QL = ['xepno', 'phaitra', 'banggia'];
 const CHI_MINH_QL = ['tinhgia']; // co gia von, loi: tai khoan may cung khong thay
 // bang tinh gia Excel chung: moi doi tac 1 file. Doi tac nao co file thi them ma vao day
 const THU_MUC_TG = '08_TINH GIA THEO DOI TAC', CO_TINH_GIA = ['PA', 'AT', 'TP', 'KL', 'GV'];
@@ -823,7 +845,7 @@ function ve() {
   veMay(); nhoCuon();
   if (S.trang === 'chitiet' && !S.chiTiet) S.chiTiet = S.chon || (S.ds[0] && S.ds[0].ma);
   ghiDiaChi();
-  (({ danhmuc: veDanhMuc, chitiet: veChiTiet, thumuc: veThuMuc, tonghop: veTongHop, xepno: veXepNo, banggia: veBangGia, tinhgia: veTinhGia, lichsu: veLichSu, huongdan: veHuongDan })[S.trang] || veDanhMuc)();
+  (({ danhmuc: veDanhMuc, chitiet: veChiTiet, thumuc: veThuMuc, tonghop: veTongHop, xepno: veXepNo, phaitra: vePhaiTra, banggia: veBangGia, tinhgia: veTinhGia, lichsu: veLichSu, huongdan: veHuongDan })[S.trang] || veDanhMuc)();
 }
 
 function ttLop(ten) { const t = S.dm.trangThai.find(x => x.ten === ten); return 'tt-' + (t ? t.thu_tu - 1 : 3); }
@@ -1734,7 +1756,7 @@ function hopThu(dh, t0, thu, tiep, { khoan, tt = [] } = {}) {
 
 /* Lay gia tri va tung mon tu file Excel */
 const taiScript = src => new Promise((ok, hong) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => { s.remove(); hong(new Error('Không tải được bộ đọc Excel, kiểm tra mạng rồi thử lại.')); }; document.head.appendChild(s); });
-async function docExcel(f, chiBangGia) {
+async function docExcel(f, chiBangGia, chiVatTu) {
   if (/\.xls$/i.test(f.name)) throw new Error('File .xls đời cũ chưa đọc được. Mở bằng Excel, chọn Save As đuôi .xlsx rồi thả lại.');
   if (!/\.xls[xm]$/i.test(f.name)) throw new Error('Chỉ đọc được file Excel đuôi .xlsx.');
   if (f.size > 40e6) throw new Error('File quá nặng (trên 40 MB). Bỏ bớt hình trong file rồi thử lại.');
@@ -1742,6 +1764,7 @@ async function docExcel(f, chiBangGia) {
   if (!window.DocExcel) await taiScript('doc-excel.js?v=' + PHIEN_BAN);
   const wb = new ExcelJS.Workbook();
   try { await wb.xlsx.load(await f.arrayBuffer()); } catch (e) { throw new Error('Không mở được file. File có thể đang hỏng, có mật khẩu, hoặc OneDrive chưa tải xong.'); }
+  if (chiVatTu) return DocExcel.docVatTu(DocExcel.tuExcelJS(wb));
   const luoi = DocExcel.tuExcelJS(wb), bangGia = DocExcel.docBangGia(luoi);
   if (bangGia || chiBangGia) return { bangGia };
   const r = DocExcel.docFile(luoi);
@@ -1951,6 +1974,125 @@ async function hopNapGia(files) {
   });
 }
 
+/* ----- PHAI TRA: no cua hang vat tu, cong tho theo thang, khoan tra theo dot (quan ly sua, may noi bo xem) ----- */
+const congTien = ds => ds.reduce((s, x) => s + Number(x.so_tien), 0);
+const thangVN = v => v ? `${v.slice(5, 7)}/${v.slice(0, 4)}` : '';
+const traCua = k => S.pt.tra.filter(t => t.phai_tra_id === k.id), conTra = k => Number(k.so_tien) - congTien(traCua(k));
+const dsNcc = () => [...new Set([...S.pt.ncc.map(x => x.ten), ...S.pt.khoan.filter(x => x.nhom === 'vat_tu').map(x => x.doi_tuong)])].map(ten => {
+  const k = S.pt.khoan.filter(x => x.nhom === 'vat_tu' && x.doi_tuong === ten), t = S.pt.tra.filter(x => x.nhom === 'vat_tu' && x.doi_tuong === ten);
+  const cuoi = ds => ds.filter(x => x.ngay).sort((a, b) => a.ngay < b.ngay ? 1 : -1)[0];
+  return { ten, k, t, no: congTien(k) - congTien(t), mua: cuoi(k.filter(x => x.excel_trang)) || cuoi(k), tra: cuoi(t) };
+}).sort((a, b) => b.no - a.no);
+async function vePhaiTra() {
+  if (!S.pt) veTrang('<div class="trong">Đang tải…</div>'); else vePhaiTra2();
+  try { S.pt = await api.phaiTra(); } catch (e) { if (S.trang === 'phaitra' && !S.pt) veTrang(`<div class="ghichu">Không tải được: ${esc(e.message)}</div>`); return; }
+  if (S.trang === 'phaitra' && !$('.phu')) vePhaiTra2();
+}
+function vePhaiTra2() {
+  const ncc = dsNcc(), tho = S.pt.khoan.filter(x => x.nhom === 'tho').sort((a, b) => a.ngay < b.ngay ? 1 : -1), dot = S.pt.khoan.filter(x => x.nhom === 'dot').sort((a, b) => (conTra(b) > 0) - (conTra(a) > 0) || b.id - a.id);
+  const no = ds => ds.reduce((s, x) => s + Math.max(0, x), 0), nV = no(ncc.map(x => x.no)), nT = no(tho.map(conTra)), nD = no(dot.map(conTra));
+  if (!ncc.some(x => x.ten === S.ptChon)) S.ptChon = ncc[0]?.ten;
+  const x = ncc.find(n => n.ten === S.ptChon), con = v => v > 0 ? `<b class="do">${tien(Math.round(v))}</b>` : v < 0 ? `<span class="het">Trả dư ${tien(Math.round(-v))}</span>` : '<span class="het">Hết nợ</span>';
+  const gan = r => r ? `${tien(r.so_tien)}<small>${ngayVN(r.ngay)}</small>` : '';
+  const lanTra = k => traCua(k).map(t => `<div><a data-suatra="${t.id}" href="#" role="button">${ngayVN(t.ngay) || 'Chưa ghi ngày'}: ${tien(t.so_tien)}</a>${t.ghi_chu ? ' ' + esc(t.ghi_chu) : ''}</div>`).join('') || '<span class="trong">Chưa trả</span>';
+  const nutTra = k => conTra(k) > 0 ? `<button class="nut nho" data-trakh="${k.id}">Trả tiền</button>` : '';
+  let d = 0;
+  // no dau ky khong ngay dung tren cung; cung ngay thi mua truoc, tra sau
+  const so = x ? [...x.k.map(r => [r, 1]), ...x.t.map(r => [r, -1])].sort(([a, i], [b, j]) => (a.ngay || '').localeCompare(b.ngay || '') || j - i || a.id - b.id).map(([r, h]) => { d += h * Number(r.so_tien); return [r, h, d]; }).reverse() : [];
+  veTrang(`<div id="pt"><div class="trong">Đang phải trả</div><div class="pt-tong">${tien(Math.round(nV + nT + nD))}</div>
+    <div class="trong">Vật tư ${tien(Math.round(nV))} · Công thợ ${tien(Math.round(nT))} · Theo đợt ${tien(Math.round(nD))}</div>
+  <div class="pt-dau"><h3>Vật tư</h3><span class="trong">Nợ cộng dồn theo cửa hàng. Bấm tên để xem sổ.</span><button class="nut" data-nap>Nạp từ Excel</button><button class="nut vien" data-themno>+ Ghi thêm nợ</button></div>
+  ${ncc.length ? `<div class="khung" style="max-height:none"><table class="pt"><thead><tr><th>Cửa hàng</th><th class="so an-dt">Mua gần nhất</th><th class="so an-dt">Trả gần nhất</th><th class="so">Còn nợ</th></tr></thead><tbody>
+    ${ncc.map(n => `<tr class="dong ${n.ten === S.ptChon ? 'chon' : ''}" data-ncc="${esc(n.ten)}"><td><b>${esc(n.ten)}</b></td><td class="so an-dt">${gan(n.mua)}</td><td class="so an-dt">${gan(n.tra)}</td><td class="so">${con(n.no)}</td></tr>`).join('')}</tbody></table></div>
+  <div class="pt-dau"><h3>Sổ nợ ${esc(x.ten)}</h3><span class="trong">Còn nợ ${tien(Math.round(x.no)) || 0} đ</span><button class="nut" data-tra>Trả tiền</button></div>
+  <div class="khung" style="max-height:420px" data-cuon><table class="pt"><thead><tr><th>Ngày</th><th>Nội dung</th><th class="so">Mua</th><th class="so">Trả</th><th class="so">Còn nợ</th><th></th></tr></thead><tbody>
+    ${so.map(([r, h, c]) => `<tr data-khoa="${h}${r.id}"><td>${ngayVN(r.ngay)}</td><td>${esc(h > 0 ? r.noi_dung : [r.hinh_thuc || 'Trả tiền', r.ghi_chu].filter(Boolean).join(' · '))}${r.excel_trang ? `<small>${esc(r.excel_trang)}, dòng ${r.excel_dong}</small>` : ''}</td><td class="so">${h > 0 ? tien(r.so_tien) : ''}</td><td class="so">${h < 0 ? tien(r.so_tien) : ''}</td><td class="so">${tien(Math.round(c))}</td><td>${r.excel_trang ? '' : `<button class="nut vien nho" data-${h > 0 ? 'suakh' : 'suatra'}="${r.id}">Sửa</button>`}</td></tr>`).join('') || '<tr><td colspan="6" class="trong">Chưa có phiếu nào.</td></tr>'}</tbody></table></div>` : '<div class="trong">Chưa có cửa hàng nào. Bấm "Nạp từ Excel" hoặc "Ghi thêm nợ".</div>'}
+  <div class="pt-dau"><h3>Công thợ</h3><span class="trong">Mỗi tháng một dòng tổng, không ghi lương từng người.</span><button class="nut vien" data-themtho>+ Thêm tháng</button></div>
+  ${tho.length ? `<div class="khung" style="max-height:none"><table class="pt"><thead><tr><th>Tháng</th><th class="so">Tổng công</th><th>Các lần trả</th><th class="so">Còn lại</th><th></th></tr></thead><tbody>
+    ${tho.map(k => `<tr data-khoa="k${k.id}"><td><b>${thangVN(k.ngay)}</b>${k.noi_dung ? `<small>${esc(k.noi_dung)}</small>` : ''}</td><td class="so">${tien(k.so_tien)}</td><td>${lanTra(k)}</td><td class="so">${con(conTra(k))}</td><td>${nutTra(k)} <button class="nut vien nho" data-suakh="${k.id}">Sửa</button></td></tr>`).join('')}</tbody></table></div>` : '<div class="trong">Chưa ghi tháng nào.</div>'}
+  <div class="pt-dau"><h3>Trả theo đợt</h3><span class="trong">Thầu phụ, xe, lắp ráp. Gắn được vào công trình.</span><button class="nut vien" data-themdot>+ Thêm khoản</button></div>
+  ${dot.length ? `<div class="khung" style="max-height:none"><table class="pt"><thead><tr><th>Trả cho</th><th>Công trình</th><th class="so">Tổng</th><th>Các đợt đã trả</th><th class="so">Còn lại</th><th></th></tr></thead><tbody>
+    ${dot.map(k => `<tr data-khoa="k${k.id}"><td><b>${esc(k.doi_tuong)}</b>${k.noi_dung ? `<small>${esc(k.noi_dung)}</small>` : ''}</td><td>${k.ma_ct ? `${esc(k.ma_ct)}<small>${esc((S.ds.find(c => c.ma === k.ma_ct) || {}).ten_ngan)}</small>` : ''}</td><td class="so">${tien(k.so_tien)}</td><td>${lanTra(k)}</td><td class="so">${con(conTra(k))}</td><td>${nutTra(k)} <button class="nut vien nho" data-suakh="${k.id}">Sửa</button></td></tr>`).join('')}</tbody></table></div>` : '<div class="trong">Chưa có khoản nào.</div>'}</div>`);
+  const g = $('#pt'), khoan = id => S.pt.khoan.find(k => String(k.id) === id);
+  g.onclick = e => {
+    const b = e.target.closest('button,a,[data-ncc]'); if (!b) return; const D = b.dataset;
+    if (b.tagName === 'A') e.preventDefault();
+    if ('ncc' in D) { S.ptChon = D.ncc; return vePhaiTra2(); }
+    if (laMay()) return thongBao(TD_KHOA_MAY);
+    if ('nap' in D) return chonFile(hopNapVatTu);
+    if ('themno' in D) return hopPhaiTra('vat_tu'); if ('themtho' in D) return hopPhaiTra('tho'); if ('themdot' in D) return hopPhaiTra('dot');
+    if ('suakh' in D) { const k = khoan(D.suakh); return hopPhaiTra(k.nhom, k); }
+    if ('tra' in D) return hopTra({ nhom: 'vat_tu', doi_tuong: x.ten }, x.no);
+    if ('trakh' in D) { const k = khoan(D.trakh); return hopTra(k, conTra(k), k); }
+    if ('suatra' in D) { const t = S.pt.tra.find(t => String(t.id) === D.suatra), k = t.phai_tra_id && S.pt.khoan.find(k => k.id === t.phai_tra_id);
+      return hopTra(t, (k ? conTra(k) : ncc.find(n => n.ten === t.doi_tuong).no) + Number(t.so_tien), k, t); }
+  };
+  khoaNutMay(g);
+}
+function hopPhaiTra(nhom, k) {
+  const ten = { vat_tu: 'khoản nợ vật tư', tho: 'tháng công thợ', dot: 'khoản trả theo đợt' }[nhom];
+  const p = hop(k ? 'Sửa ' + ten : 'Thêm ' + ten, `
+    ${nhom === 'tho' ? '' : `<label>${nhom === 'dot' ? 'Trả cho ai' : 'Cửa hàng'}<input name="dt" list="ptDt" autocomplete="off" value="${esc(k ? k.doi_tuong : nhom === 'vat_tu' ? S.ptChon || '' : '')}" required><datalist id="ptDt">${(nhom === 'vat_tu' ? dsNcc().map(x => x.ten) : [...new Set(S.pt.khoan.filter(x => x.nhom === 'dot').map(x => x.doi_tuong))]).map(x => `<option value="${esc(x)}">`).join('')}</datalist></label>`}
+    <div class="hang"><label>${nhom === 'tho' ? `Tháng<input name="ngay" type="month" value="${esc((k?.ngay || homNay()).slice(0, 7))}" required>` : `Ngày<input name="ngay" type="date" value="${esc(k ? k.ngay || '' : homNay())}">`}</label><label>Số tiền${oTien('so', k?.so_tien)}</label></div>
+    <label>Nội dung<input name="nd" value="${esc(k?.noi_dung || '')}" placeholder="${{ vat_tu: 'vd: VAT tháng 12, mua lẻ ngoài Excel', tho: 'bỏ trống cũng được', dot: 'vd: Thi công đá bếp' }[nhom]}"></label>
+    ${nhom === 'dot' ? `<label>Công trình<input name="ct" list="ptCt" autocomplete="off" value="${esc(k?.ma_ct || '')}" placeholder="gõ mã hoặc tên, bỏ trống nếu chi chung"><datalist id="ptCt">${S.ds.map(c => `<option value="${esc(c.ma)}">${esc(c.ten_ngan)}</option>`).join('')}</datalist></label>` : ''}`, 'Lưu', async f => {
+      const so = layTien(f.so); if (!so || so < 0) throw new Error('Nhập số tiền.');
+      const dt = nhom === 'tho' ? 'Công thợ' : f.dt.value.trim().replace(/\s+/g, ' '); if (!dt) throw new Error('Nhập tên.');
+      const ma = f.ct ? f.ct.value.trim() : ''; if (ma && !S.ds.some(c => c.ma === ma)) throw new Error('Không có mã công trình ' + ma + '. Chọn trong danh sách gợi ý.');
+      const ngay = f.ngay.value ? f.ngay.value + (nhom === 'tho' ? '-01' : '') : null;
+      if (nhom === 'tho' && !ngay) throw new Error('Chọn tháng.');
+      if (nhom === 'tho' && S.pt.khoan.some(x => x.nhom === 'tho' && x.ngay === ngay && x.id !== k?.id)) throw new Error(`Tháng ${thangVN(ngay)} đã có rồi, bấm Sửa ở dòng đó.`);
+      // go khac hoa thuong thi van la cua hang cu
+      const cu = nhom === 'vat_tu' && dsNcc().find(x => DocBo(x.ten) === DocBo(dt));
+      await api.luuPhaiTra('phai_tra', k?.id, { nhom, doi_tuong: cu ? cu.ten : dt, noi_dung: f.nd.value.trim() || null, ngay, so_tien: so, ma_ct: ma || null });
+      if (nhom === 'vat_tu') S.ptChon = cu ? cu.ten : dt; thongBao('Đã lưu.');
+    });
+  if (k) nutXoa(p, 'Xoá khoản này', `Sẽ xoá khoản <b>${tien(k.so_tien)} đ</b>${traCua(k).length ? ` cùng ${traCua(k).length} lần trả của khoản này` : ''}. Không lấy lại được.`, async () => { await api.xoaPhaiTra('phai_tra', k.id); thongBao('Đã xoá.'); });
+}
+function hopTra(o, con, k, t) {
+  const c = Math.max(0, Math.round(con));
+  const p = hop(t ? 'Sửa lần trả' : 'Trả tiền', `<div><b>${esc(o.doi_tuong)}</b>${k ? ' · ' + esc(k.nhom === 'tho' ? 'tháng ' + thangVN(k.ngay) : k.noi_dung || '') : ''}<br>Còn phải trả <b class="do">${tien(c)}</b> đ${t ? ', tính cả lần này' : ''}</div>
+    <div class="hang"><label>Số tiền trả${oTien('so', t?.so_tien)}</label><label>Ngày trả<input name="ngay" type="date" value="${esc(t ? t.ngay || '' : homNay())}"></label></div>
+    ${c ? `<div><button type="button" class="nut vien nho" id="traHet">Trả hết số còn lại: ${tien(c)}</button></div>` : ''}
+    <div class="hang"><label>Hình thức<select name="ht">${['Chuyển khoản', 'Tiền mặt'].map(x => `<option ${t?.hinh_thuc === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label><label>Ghi chú<input name="gc" value="${esc(t?.ghi_chu || '')}" placeholder="${o.nhom === 'dot' ? 'vd: Đợt 1' : ''}"></label></div>`, 'Lưu', async f => {
+      const so = layTien(f.so); if (!so || so < 0) throw new Error('Nhập số tiền trả.');
+      if (so > c && !(await hoi('Trả nhiều hơn số còn nợ?', `Còn phải trả <b>${tien(c)} đ</b>, đang ghi trả <b>${tien(so)} đ</b>, dư ${tien(so - c)} đ.`, 'Đúng, vẫn ghi', { nutHuy: 'Sửa lại' }))) throw new Error('Chưa lưu. Sửa lại số tiền.');
+      await api.luuPhaiTra('tra_tien', t?.id, { nhom: o.nhom, doi_tuong: o.doi_tuong, phai_tra_id: k ? k.id : null, so_tien: so, ngay: f.ngay.value || null, hinh_thuc: f.ht.value, ghi_chu: f.gc.value.trim() || null });
+      thongBao('Đã ghi trả ' + tien(so) + ' đ.');
+    });
+  const h = $('#traHet', p); if (h) h.onclick = () => { const i = $('form', p).so; i.value = tien(c); i.dispatchEvent(new Event('input', { bubbles: true })); i.focus(); };
+  if (t) nutXoa(p, 'Xoá lần trả này', `Sẽ xoá lần trả <b>${tien(t.so_tien)} đ</b>. Không lấy lại được.`, async () => { await api.xoaPhaiTra('tra_tien', t.id); thongBao('Đã xoá lần trả.'); });
+}
+async function hopNapVatTu(file) {
+  thongBao('Đang đọc file…', 60000);
+  let ds; try { ds = await docExcel(file, false, true); S.pt = await api.phaiTra(); } catch (e) { return thongBao(e.message, 9000); }
+  $('#thongbao').classList.remove('hien');
+  const nhom = new Map(), nam = t => +((t || '').match(/20\d\d/) || [0])[0];
+  for (const t of ds) {
+    // ten trang viet tat thi lay ten tu chu "CỬA HÀNG ..." canh tieu de
+    const cu = S.pt.ncc.find(n => DocBo(t.ten) === DocBo(n.ten)) || S.pt.ncc.find(n => DocBo(t.dau).includes(DocBo(n.ten)));
+    if (cu && nam(cu.trang) > t.nam) continue; // nam truoc da nam trong no cu
+    const ten = cu ? cu.ten : t.ten, o = nhom.get(ten) || { ten, moi: !cu, trang: [], dong: [], xem: [] }; nhom.set(ten, o); o.trang.push(t.trang);
+    for (const p of t.phieu) {
+      if (cu && cu.trang === t.trang && p.dong <= cu.dong) continue;
+      const v = { trang: t.trang, dong: p.dong, ngay: p.ngay };
+      o.dong.push({ ...v, noi_dung: p.mon || 'Phiếu mua', so_tien: p.tien }); if (p.vat) o.dong.push({ ...v, noi_dung: 'VAT ghi trong Excel', so_tien: p.vat });
+      if (p.lech) o.xem.push(`Dòng ${p.dong}: cột TỔNG ghi ${tien(p.tien)}, cộng từng món ra ${tien(p.lech)}. Web lấy số ở cột TỔNG.`);
+      if (/thanh to[aá]n|đã tt|\btt\b|\bck\b|\bvag\b|trả/i.test(p.ghi)) o.xem.push(`Dòng ${p.dong} có ghi chú trả tiền: ${p.ghi.replace(/\s+/g, ' ').slice(0, 160)}. Nhớ ghi lần trả này trên web.`);
+    }
+  }
+  const kq = [...nhom.values()]; if (!kq.length) return thongBao('Không thấy trang nào có cột NGÀY, THÀNH TIỀN, TỔNG và năm trong tên trang.', 9000);
+  kq.forEach(o => { o.cu = S.pt.khoan.filter(x => x.doi_tuong === o.ten && o.trang.includes(x.excel_trang)); });
+  hop('Nạp phiếu mua vật tư', `<div>Web chỉ lấy tổng từng phiếu sau phần nợ cũ. Nạp lại nhiều lần không bị cộng hai lần. File Excel không bị đổi.</div>
+    ${kq.map((o, i) => `<div class="kq ${o.xem.length || o.moi ? 'kq-xem' : 'kq-ok'}"><label class="xacnhan" style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="n${i}" ${o.moi ? '' : 'checked'}><b>${esc(o.ten)}</b>${o.moi ? ' (cửa hàng mới, đánh dấu nếu muốn lấy)' : ''}</label>
+      ${o.dong.length ? `${o.dong.length} dòng, cộng ${tien(congTien(o.dong))} đ` : 'Chưa có phiếu mới'}${o.cu.length ? `, trên web đang có ${o.cu.length} dòng, ${tien(congTien(o.cu))} đ` : ''}
+      ${o.dong.length < o.cu.length ? '<br><span class="loi">Ít hơn lần nạp trước. Coi chừng chọn nhầm file cũ.</span>' : ''}${o.xem.map(x => '<br>' + esc(x)).join('')}</div>`).join('')}`, 'Nạp vào web', async f => {
+      const chon = kq.filter((o, i) => f['n' + i].checked); if (!chon.length) throw new Error('Chưa chọn cửa hàng nào.');
+      for (const o of chon) await api.napPhaiTra(o.ten, o.trang, o.dong, file.name);
+      thongBao(`Đã nạp ${chon.reduce((s, o) => s + o.dong.length, 0)} dòng của ${chon.length} cửa hàng.`);
+    });
+}
+
 /* ----- XEP CONG NO: tung dong cua bang cong no tay -> dung cong trinh (chi quan ly) ----- */
 async function veXepNo() {
   if (!S.xepno) veTrang('<div class="trong">Đang tải…</div>'); else veXepNo2();
@@ -2128,6 +2270,7 @@ function veHuongDan() {
     <li><b>Tính giá trên web (làm thử cho PA, chỉ quản lý):</b> trang TÍNH GIÁ. Chọn công trình, bấm Thêm món rồi gõ như Excel, web tự lưu. Dán được nhiều ô chép từ Excel. Hình thì bấm vào ô Hình rồi Ctrl+V. Ô web tự tính mà gõ đè lên thì đổi màu cam, xoá trống là web tính lại. Xong thì bấm Chốt giá, giá báo mới sang BẢNG GIÁ và CHI TIẾT. Vốn và lời chỉ tài khoản quản lý thấy.</li>
     <li><b>Lấy tiền dự án đã chốt (chỉ quản lý):</b> trong bảng tính giá mẫu gọn, trang DỰ ÁN đổi Tình trạng thành Đã chốt, ghi Giá đã chốt và VAT %, lưu file. Vào BẢNG GIÁ bấm "Nạp từ Excel", web hiện các dự án đó, bấm "Đúng" thì ghi tiền hàng, VAT, tổng cộng vào DANH MỤC. Công trình đã có tiền thì web chỉ báo khớp hay lệch, không cộng thêm.</li>
     <li><b>Xếp công nợ (chỉ quản lý):</b> trang XẾP CÔNG NỢ hiện từng dòng của bảng theo dõi tay. Bấm gợi ý nếu đúng, hoặc kéo dòng thả sang công trình bên phải. Chưa xếp thì chưa tính vào công trình nào. Xếp nhầm thì vào "Đã xếp" bấm Hoàn tác.</li>
+    <li><b>Phải trả (chỉ quản lý):</b> trang PHẢI TRẢ ghi tiền mình nợ. <b>Vật tư:</b> bấm "Nạp từ Excel", chọn file theo dõi mua vật tư, web lấy tổng từng phiếu; lần trả thì bấm "Trả tiền" trên web, web không đọc lần trả trong Excel. <b>Công thợ:</b> mỗi tháng một dòng tổng. <b>Trả theo đợt:</b> thầu phụ, xe, lắp ráp, gắn được vào công trình.</li>
     <li><b>Lịch sử:</b> trang LỊCH SỬ ghi lại mọi thao tác (tạo, sửa, chuyển, xoá, thư mục, tiền): ai làm, lúc nào, trên công trình nào. Lọc theo mã, nhóm, người, ngày. Phần tiền chỉ tài khoản quản lý xem được.</li>
     <li><b>Thư mục:</b> trang THƯ MỤC hiện cây thư mục gốc (Attachments) như Explorer. Bấm ▸ để bung, bấm tên để mở thẳng thư mục đó trên máy này, gõ ô tìm để tìm theo tên. Cây do app thư mục trên máy gửi lên, tự cập nhật khoảng 15 phút một lần.</li>
     <li><b>Chi tiết:</b> chọn một dòng ở DANH MỤC rồi bấm sang trang CHI TIẾT, hoặc bấm đúp dòng đó. Bấm vào chỗ trống ngoài bảng là bỏ chọn. Sửa khách hàng, điện thoại, địa chỉ, hạn, ghi chú rồi bấm Lưu (hoặc Enter, Ctrl+S). Nút Trước, Sau đi lần lượt theo danh sách đang lọc.</li>
