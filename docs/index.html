@@ -214,7 +214,7 @@ td.xuong{white-space:normal;min-width:150px}td.tenmon{white-space:normal;min-wid
    - Co file config.js (SUPABASE_URL, SUPABASE_KEY) -> dung du lieu that.
    - Khong co -> che do chay thu (du lieu nap tu DU_LIEU_THU, khong luu).
    ===================================================================== */
-const PHIEN_BAN = '1.25';
+const PHIEN_BAN = '1.26';
 const $ = (s, g = document) => g.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const tien = v => v == null || v === '' ? '' : Number(v).toLocaleString('vi-VN');
@@ -1307,7 +1307,8 @@ async function veChiTiet() {
     </div>
     <div class="the"><h3>Trạng thái & hồ sơ</h3>
       ${tr('Trạng thái', `<span class="tt ${ttLop(c.trang_thai)}">${esc(c.trang_thai)}</span>${c.da_xong ? ' 🔒' : ''}`)}
-      ${tr('Hồ sơ', `<a class="hoso" id="ctMo">Mở hồ sơ</a> &nbsp; ${nutTinhGia(c)}`)}
+      ${tr('Hồ sơ', `<a class="hoso" id="ctMo">Mở hồ sơ</a>`)}
+      ${tr('Mở nhanh', '<span id="ctTM" data-giu="tm" style="white-space:normal"></span>')}
       ${tr('Thư mục', `<span style="font-size:12.5px;word-break:break-all;white-space:normal">${esc(c.duong_dan)}</span>`)}
       ${tr('Cấu trúc', esc(c.cau_truc))}${tr('Ngày tạo', ngayVN(c.ngay_tao))}
       ${c.ngay_hoan_thanh ? tr('Ngày hoàn thành', ngayVN(c.ngay_hoan_thanh)) : ''}
@@ -1322,7 +1323,7 @@ async function veChiTiet() {
   ganDau(); ganThaoTac($('#ctNut')); S.chon = ma;
   api.lichSu({ ma: c.ma, so: 30 }).then(ls => { const k = $('#ctLS'); if (k && S.trang === 'chitiet') { k.className = ''; capNhat(k, bangLS(ls, false)); } }).catch(() => {});
   if ($('#ctMo')) $('#ctMo').onclick = () => moHoSo(c);
-  if ($('#ctThan [data-tg]')) $('#ctThan [data-tg]').onclick = () => moTinhGia(c);
+  veThuMucCT(c);
   if (xemTien()) ganTienCT(c, dh, tt);
   if (laQL()) ganLech($('#ctThan'));
   $('#ctThan').querySelectorAll('[data-thulai],[data-huy],[data-boqua]').forEach(b => b.onclick = async () => {
@@ -1389,7 +1390,18 @@ function ganLech(goc) {
 /* ----- Tien cua 1 cong trinh (chi quan ly): hop dong / quyet toan, tung mon, cac dot thu ----- */
 const cong = (ds, k) => ds.reduce((s, x) => s + (Number(x[k]) || 0), 0);
 const dauTien = v => (v > 0 ? '+' : '') + tien(Math.round(v));
-const tenKhoan = d => d.so_hd || d.hang_muc || d.ma_dh;
+const LOAI_KHOAN = { hop_dong: 'Hợp đồng', bao_gia: 'Báo giá', phat_sinh: 'Phát sinh' };
+// khoan nay la hop dong nao hay bao gia nao: theo loai da chon, chua chon thi doan theo so va noi dung
+function nhanKhoan(d) {
+  const so0 = (d.so_hd || '').trim(), nd0 = (d.hang_muc || '').trim(), CO_HD = /(?:^|[\s,(-])(?:hđ|hd|hợp đồng)(?:\s*số)?[\s:.]*([^\s,;()]*\d[^\s,;()]*)/i;
+  const m = !so0 && nd0.match(CO_HD), chu = so0 || nd0;
+  const loai = d.loai || (/^(báo giá|bg\b)/i.test(chu) ? 'bao_gia' : /^(phụ lục|phát sinh|pl)/i.test(chu) ? 'phat_sinh' : so0 || m || /^hợp đồng/i.test(nd0) ? 'hop_dong' : 'bao_gia');
+  const so = m ? m[1] : so0.replace(/^(hđ|hd|hợp đồng|bg|báo giá)(?:\s*số)?[\s:.]+/i, '');
+  const nd = (m ? nd0.replace(m[0], ' ') : nd0).replace(/^\s*quyết toán(?=\s|$)/i, m ? '' : '$&').replace(/^[\s\-·,:]+|[\s\-·,:]+$/g, '');
+  return { loai, ten: LOAI_KHOAN[loai] + (so ? ' ' + so : ''), nd, so };
+}
+// chu day du de phan biet cac khoan cua cung 1 cong trinh
+const tenKhoan = d => { const n = nhanKhoan(d); return n.ten + (n.nd && n.nd.toLowerCase() !== n.ten.toLowerCase() ? ' · ' + n.nd : '') + (n.so ? '' : ` (${d.ma_dh})`); };
 function ttDot(t) {
   const phai = Number(t.phai_thu) || 0, da = Number(t.da_thu) || 0;
   if (da) return phai && da < phai ? ['Thu thiếu', 1] : ['Đã thu', 2];
@@ -1401,7 +1413,7 @@ function veTienCT(c, dh, tt) {
   const coQT = dh.some(d => d.gia_tri_qt != null), thieuHD = dh.filter(d => d.tong_hd == null && d.tong_cong != null).length;
   const ps = dh.reduce((s, d) => s + (d.tong_hd != null && d.tong_qt != null ? d.tong_qt - d.tong_hd : 0), 0);
   const o = (n, v, them = '', lop = '') => `<div class="${lop}"><span>${n}</span><b>${v}</b>${them ? `<small>${them}</small>` : ''}</div>`;
-  const ten = m => { const d = dh.find(x => x.ma_dh === m); return d ? tenKhoan(d) : m; };
+  const ten = m => { const d = dh.find(x => x.ma_dh === m); if (!d) return esc(m); const n = nhanKhoan(d); return `<b>${esc(n.ten)}</b>${n.nd ? `<div class="nhoc">${esc(n.nd)}</div>` : ''}<div class="trong nhoc">${esc(m)}</div>`; };
   return `<div id="tienCT">
   ${dh.length ? `<div class="so5">
     ${o('Giá trị hợp đồng', dh.some(d => d.tong_hd != null) ? tien(cong(dh, 'tong_hd')) : '—', thieuHD ? `${thieuHD} khoản chưa có giá hợp đồng` : '')}
@@ -1410,20 +1422,20 @@ function veTienCT(c, dh, tt) {
     ${o('Đã thu', tien(cong(dh, 'da_thu')))}
     ${o('Còn phải thu', tien(cong(dh, 'con_phai_thu')), '', cong(dh, 'con_phai_thu') > 0 ? 'no' : '')}</div>` : ''}
   <div class="the" style="margin-bottom:14px"><h3>Hợp đồng và báo giá <span class="trong" style="font-weight:normal">· đã gồm VAT · chỉ quản lý và máy nội bộ thấy</span></h3>
-  <div class="khung" style="border:0;max-height:none"><table class="bangtien"><thead><tr><th>Số</th><th>Nội dung</th><th>Ngày ký</th><th class="so">Giá trị hợp đồng</th><th class="so">Quyết toán</th><th class="so">Đã thu</th><th class="so">Còn phải thu</th><th></th></tr></thead><tbody>
+  <div class="khung" style="border:0;max-height:none"><table class="bangtien"><thead><tr><th>Hợp đồng / báo giá</th><th>Nội dung</th><th>Ngày ký</th><th class="so">Giá trị hợp đồng</th><th class="so">Quyết toán</th><th class="so">Đã thu</th><th class="so">Còn phải thu</th><th></th></tr></thead><tbody>
     ${dh.map(d => `<tr data-dh="${esc(d.ma_dh)}" class="tha ${S.monDh === d.ma_dh ? 'chonk' : ''}">
-      <td><b>${esc(d.so_hd || d.ma_dh)}</b>${d.so_hd ? `<div class="trong nhoc">${esc(d.ma_dh)}</div>` : ''}</td>
+      <td class="xuong"><b>${esc(nhanKhoan(d).ten)}</b><div class="trong nhoc">${esc(d.ma_dh)}</div></td>
       <td class="xuong">${esc(d.hang_muc || '')}${d.vat ? `<div class="trong nhoc">VAT ${+(d.vat * 100).toFixed(2)}%</div>` : ''}</td><td>${ngayVN(d.ngay_bat_dau)}</td>
       <td class="so">${d.tong_hd == null ? '<span class="trong">—</span>' : tien(d.tong_hd)}</td><td class="so">${d.tong_qt == null ? '<span class="trong">—</span>' : tien(d.tong_qt)}</td>
       <td class="so">${tien(d.da_thu)}</td><td class="so ${Number(d.con_phai_thu) > 0 ? 'do' : ''}">${d.con_phai_thu == null ? '<span class="trong">chưa có giá</span>' : tien(d.con_phai_thu)}</td>
-      <td style="white-space:nowrap"><button class="nut vien nho" data-xemmon>Xem món</button> <button class="nut nho" data-excel>Lấy từ Excel</button> <button class="nut vien nho" data-suakh>Sửa</button></td></tr>`).join('')
+      <td style="white-space:nowrap;max-width:none"><button class="nut nho" data-thukhoan title="Ghi tiền đã thu của đúng khoản này">Ghi thu</button> <button class="nut vien nho" data-xemmon>Xem món</button> <button class="nut vien nho" data-excel>Lấy từ Excel</button> <button class="nut vien nho" data-suakh>Sửa</button></td></tr>`).join('')
       || '<tr><td colspan="8" class="trong">Chưa có khoản nào.</td></tr>'}
   </tbody></table></div>
   <div class="thaxuong tha" data-dh=""><button class="nut vien nho" data-themkh>+ Thêm khoản, gõ tay</button> <button class="nut nho" data-excel>+ Thêm khoản từ Excel</button> <button class="nut nho" id="ctBG" data-giu="bg" data-bg style="display:none"></button> <span class="trong">hoặc kéo file báo giá .xlsx thả vào đây; thả lên một dòng ở trên thì lấy cho dòng đó</span></div></div>
   <div class="the" id="monCT" data-giu="mon${esc(S.monDh || '')}" style="margin-bottom:14px;display:none"></div>
   <div class="the" style="margin-bottom:14px"><h3>Các đợt thu</h3>
-  <div class="khung" style="border:0;max-height:none"><table class="bangtien"><thead><tr><th>Khoản</th><th>Đợt</th><th class="so">Phải thu</th><th>Hạn thu</th><th class="so">Đã thu</th><th>Ngày thu</th><th>Tình trạng</th><th></th></tr></thead><tbody>
-    ${tt.map(t => { const [n, k] = ttDot(t); return `<tr data-thu="${t.id}"><td>${esc(ten(t.ma_dh))}</td><td class="xuong">${esc(t.noi_dung || (t.dot ? 'Đợt ' + t.dot : ''))}${t.ghi_chu ? `<div class="trong nhoc">${esc(t.ghi_chu)}</div>` : ''}</td>
+  <div class="khung" style="border:0;max-height:none"><table class="bangtien"><thead><tr><th>Thu của</th><th>Đợt</th><th class="so">Phải thu</th><th>Hạn thu</th><th class="so">Đã thu</th><th>Ngày thu</th><th>Tình trạng</th><th></th></tr></thead><tbody>
+    ${tt.map(t => { const [n, k] = ttDot(t); return `<tr data-thu="${t.id}"><td class="xuong">${ten(t.ma_dh)}</td><td class="xuong">${esc(t.noi_dung || (t.dot ? 'Đợt ' + t.dot : ''))}${t.ghi_chu ? `<div class="trong nhoc">${esc(t.ghi_chu)}</div>` : ''}</td>
       <td class="so">${tien(t.phai_thu)}</td><td>${ngayVN(t.han_thu)}</td><td class="so">${tien(t.da_thu)}</td><td>${ngayVN(t.ngay_thu)}${t.da_thu && t.hinh_thuc ? `<div class="trong nhoc">${esc(t.hinh_thuc)}</div>` : ''}</td>
       <td><span class="ttt ttt-${k}">${n}</span></td><td style="white-space:nowrap">${t.da_thu ? (k === 1 ? '<button class="nut nho" data-thutiep>Ghi thu tiếp</button> ' : '') : '<button class="nut nho" data-ghithu>Ghi thu</button> '}<button class="nut vien nho" data-suathu>Sửa</button></td></tr>`; }).join('')
       || `<tr><td colspan="8" class="trong">Chưa có đợt thu nào.</td></tr>`}
@@ -1439,16 +1451,17 @@ function ganTienCT(c, dh, tt) {
     const d = b.dataset;
     if (laMay() && !('xemmon' in d)) return thongBao(TD_KHOA_MAY);
     if ('xemmon' in d) { const m = khoan(b).ma_dh; S.monDh = S.monDh === m ? null : m; S.monLoai = null; S.moNhom = null; k.querySelectorAll('tr[data-dh]').forEach(t => t.classList.toggle('chonk', t.dataset.dh === S.monDh)); return veMon(dh); }
-    if ('excel' in d) return chonFile(f => hopExcel(c, dh, khoan(b), f));
+    if ('excel' in d) { const kh = khoan(b); return chonFileCT(c, f => hopExcel(c, dh, kh, f)); }
+    if ('thukhoan' in d) return hopThu(dh, null, true, false, { khoan: khoan(b), tt });
     if ('bg' in d) return hopExcel(c, dh, null, { name: `Bảng tính giá ${c.doi_tac}` }, trangTuBangGia(k._bg, c.ma));
     if ('suakh' in d) return hopKhoan(c, khoan(b));
     if ('themkh' in d) return hopKhoan(c, null);
-    if ('themthu' in d) return hopThu(dh, null, true);
-    if ('themdot' in d) return hopThu(dh, null, false);
+    if ('themthu' in d) return hopThu(dh, null, true, false, { tt });
+    if ('themdot' in d) return hopThu(dh, null, false, false, { tt });
     const t = tt.find(x => String(x.id) === (b.closest('[data-thu]') || {}).dataset?.thu);
-    if ('ghithu' in d) return hopThu(dh, t, true);
-    if ('thutiep' in d) return hopThu(dh, t, true, true);
-    if ('suathu' in d) return hopThu(dh, t, false);
+    if ('ghithu' in d) return hopThu(dh, t, true, false, { tt });
+    if ('thutiep' in d) return hopThu(dh, t, true, true, { tt });
+    if ('suathu' in d) return hopThu(dh, t, false, false, { tt });
   };
   khoaNutMay(k, '[data-xemmon]');
   if (laMay()) { if (dh.some(d => d.ma_dh === S.monDh)) veMon(dh); return; }
@@ -1469,6 +1482,64 @@ function ganTha(k, xuLy) {
 }
 // tha file truot ra ngoai o nhan: dung de trinh duyet mo file, mat trang dang lam
 ['dragover', 'drop'].forEach(t => window.addEventListener(t, e => { if ([...(e.dataTransfer?.types || [])].includes('Files') && !e.defaultPrevented) { e.preventDefault(); e.dataTransfer.dropEffect = 'none'; } }));
+// cac thu muc con cua dung du an nay, bam la mo tren may
+async function veThuMucCT(c) {
+  try { await taiCay(); } catch { return; }
+  const o = $('#ctTM'); if (!o || S.trang !== 'chitiet' || S.chiTiet !== c.ma) return;
+  const ds = (S.cay.con.get(c.duong_dan) || []).filter(x => /^\d\d_|^_CU$/i.test(x.ten));
+  capNhat(o, ds.map((x, i) => `${i ? ' · ' : ''}<a class="hoso" data-duong="${esc(x.duong_dan)}" title="Mở ${esc(x.duong_dan)}">${esc(x.ten)}</a>`).join('') || '<span class="trong">chưa có thư mục con</span>');
+  o.onclick = e => { const a = e.target.closest('[data-duong]'); if (a) moDuong(a.dataset.duong); };
+}
+
+/* Lay file Excel: chi hien file nam trong thu muc cua du an.
+   Trinh duyet can duoc chi thu muc Attachments 1 lan tren moi may, sau do nho lai (chi doc). */
+const khoTep = (kieu, lam) => new Promise((ok, hong) => {
+  const q = indexedDB.open('nhatminh-web', 1); q.onupgradeneeded = () => q.result.createObjectStore('tep'); q.onerror = () => hong(q.error);
+  q.onsuccess = () => { const db = q.result; let r; try { r = lam(db.transaction('tep', kieu).objectStore('tep')); } catch (e) { db.close(); return hong(e); } r.onsuccess = () => { ok(r.result); db.close(); }; r.onerror = () => { hong(r.error); db.close(); }; };
+});
+async function thuMucDuAn(goc, c) {
+  const doan = c.duong_dan.split('\\').filter(Boolean);
+  let tm = goc; try { for (const d of doan) tm = await tm.getDirectoryHandle(d); return tm; } catch {}
+  // vua chuyen trang thai hay doi ten: tim theo ma trong cac thu muc cap 1
+  for await (const [, x] of goc.entries()) if (x.kind === 'directory' && /^0[1-4]_/.test(x.name)) for await (const [ten, y] of x.entries()) if (y.kind === 'directory' && ten.startsWith(c.ma + '_')) return y;
+  return null;
+}
+async function timExcel(tm, duong = '', sau = 0) {
+  const ds = [], con = [];
+  for await (const [ten, x] of tm.entries()) {
+    if (x.kind === 'directory') { if (sau < 6 && !/^[.~]|_Data$/.test(ten)) con.push(timExcel(x, duong + ten + '\\', sau + 1)); }
+    else if (/\.xls[xm]$/i.test(ten) && !ten.startsWith('~$')) con.push(x.getFile().then(f => [{ x, ten, duong, luc: f.lastModified }], () => []));
+  }
+  for (const k of await Promise.all(con)) ds.push(...k);
+  return ds;
+}
+function hoiGoc(c, chu) {
+  return new Promise(xong => {
+    let goc = null;
+    hop('Chỉ cho app thư mục Attachments', `<div>${chu}</div><div style="color:var(--mo);font-size:13px">Chỉ làm 1 lần trên mỗi máy. Chọn đúng thư mục <b>Attachments</b> trong OneDrive rồi bấm Select Folder, trình duyệt hỏi thì cho phép xem. App chỉ đọc, và chỉ hiện file Excel của dự án đang mở.</div>`, 'Chọn thư mục Attachments', async () => {
+      try { goc = await showDirectoryPicker({ id: 'goc-ho-so', mode: 'read' }); } catch (e) { throw new Error(e.name === 'AbortError' ? 'Chưa chọn thư mục nào.' : 'Không mở được thư mục này: ' + e.message); }
+      if (!(await thuMucDuAn(goc, c))) throw new Error(`Trong “${goc.name}” không có thư mục của ${c.ma}. Chọn lại đúng thư mục Attachments.`);
+      await khoTep('readwrite', k => k.put(goc, 'goc')).catch(() => {}); xong(goc);
+    }, { khongTai: true, khiHuy: () => xong(null) });
+  });
+}
+async function chonFileCT(c, xuLy) {
+  if (!window.showDirectoryPicker) return chonFile(xuLy); // Firefox, dien thoai: dung o chon file thuong
+  let goc = await khoTep('readonly', k => k.get('goc')).catch(() => null);
+  if (goc) try { if (await goc.queryPermission({ mode: 'read' }) !== 'granted' && await goc.requestPermission({ mode: 'read' }) !== 'granted') return thongBao('Trình duyệt chưa được phép xem thư mục nên chưa lấy được file. Bấm lại rồi chọn Cho phép.', 6000); } catch { goc = null; }
+  let tm = null; if (goc) tm = await thuMucDuAn(goc, c).catch(() => null);
+  if (!tm) { goc = await hoiGoc(c, goc ? `Trong thư mục đã chọn trước đây không thấy hồ sơ của <b>${esc(c.ma)}</b>.` : `Để nút này chỉ hiện file trong thư mục của <b>${esc(c.ma)}</b>, app cần biết Attachments nằm ở đâu trên máy này.`); if (!goc) return; tm = await thuMucDuAn(goc, c); }
+  thongBao('Đang tìm file Excel trong thư mục ' + tm.name + '…', 20000);
+  let ds; try { ds = (await timExcel(tm)).sort((a, b) => b.luc - a.luc); } catch (e) { return thongBao('Không đọc được thư mục dự án: ' + e.message, 7000); }
+  $('#thongbao').classList.remove('hien');
+  if (S.trang !== 'chitiet' || S.chiTiet !== c.ma) return;
+  if (!ds.length) return thongBao(`Trong thư mục ${tm.name} chưa có file Excel nào. Chép file vào đó rồi bấm lại, hoặc kéo file thả thẳng vào trang.`, 8000);
+  const p = hop('Chọn file Excel của ' + c.ma, `<div class="trong" style="font-size:13px">${ds.length} file trong ${esc(tm.name)}, mới sửa nằm trên.</div><div class="khung" style="max-height:50vh"><table class="bangtien"><tbody>${ds.map((x, i) => `<tr><td class="xuong"><label style="display:flex;gap:8px;align-items:flex-start;cursor:pointer;margin:0"><input type="radio" name="tep" value="${i}" ${i ? '' : 'checked'} style="width:auto;flex:none;margin-top:3px"><span><b>${esc(x.ten)}</b><span class="trong nhoc" style="display:block">${esc(x.duong || 'ngay trong thư mục dự án')}</span></span></label></td><td style="white-space:nowrap">${new Date(x.luc).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })}</td></tr>`).join('')}</tbody></table></div>`, 'Lấy file này', async f => {
+    let tep; try { tep = await ds[Number(f.tep.value)].x.getFile(); } catch { throw new Error('Không mở được file này, có thể OneDrive chưa tải về. Mở file trong Excel một lần rồi thử lại.'); }
+    setTimeout(() => xuLy(tep), 0);
+  }, { khongTai: true });
+  p.querySelector('.hop').style.width = 'min(720px,100%)';
+}
 function chonFile(xuLy) {
   const i = document.createElement('input'); i.type = 'file'; i.accept = '.xlsx,.xlsm,.xls'; i.id = 'fileExcel'; i.style.display = 'none';
   document.body.appendChild(i); i.onchange = () => { const f = i.files[0]; i.remove(); if (f) xuLy(f); }; i.oncancel = () => i.remove(); i.click();
@@ -1529,13 +1600,14 @@ const nutXoa = (p, chu, mat, xoa) => {
 
 function hopKhoan(c, d) {
   const p = hop(d ? `Sửa khoản ${d.ma_dh}` : 'Thêm khoản tiền', `
-    <div class="hang"><label>Số hợp đồng / báo giá<input name="so" value="${esc(d?.so_hd || '')}" placeholder="vd: HĐ 15-TTNT/2026"></label><label>Ngày ký<input name="ngay" type="date" value="${esc(d ? d.ngay_bat_dau || '' : homNay())}"></label></div>
-    <label>Nội dung<input name="nd" value="${esc(d?.hang_muc || '')}" placeholder="vd: Cải tạo lầu 3, phát sinh…"></label>
+    <div class="hang"><label>Số hợp đồng / báo giá<input name="so" value="${esc(d?.so_hd || '')}" placeholder="vd: HĐ 15-TTNT/2026"></label><label>Loại<select name="lk">${Object.entries(LOAI_KHOAN).map(([k, v]) => `<option value="${k}" ${k === (d ? nhanKhoan(d).loai : 'hop_dong') ? 'selected' : ''}>${v}</option>`).join('')}</select></label></div>
+    <div class="hang"><label>Nội dung<input name="nd" value="${esc(d?.hang_muc || '')}" placeholder="vd: Cải tạo lầu 3, phát sinh…"></label><label>Ngày ký<input name="ngay" type="date" value="${esc(d ? d.ngay_bat_dau || '' : homNay())}"></label></div>
     <div class="hang"><label>Giá trị hợp đồng, trước VAT${oTien('hd', d?.gia_tri_truoc_vat, 'bỏ trống nếu chưa chốt')}</label><label>Giá trị quyết toán, trước VAT${oTien('qt', d?.gia_tri_qt, 'bỏ trống nếu chưa quyết toán')}</label></div>
     <label>VAT %<input name="vat" inputmode="decimal" value="${d?.vat == null ? '' : +(d.vat * 100).toFixed(2)}" placeholder="8, 10 hoặc bỏ trống"></label>
     <div style="font-size:13px;color:var(--mo)">Có giá trị quyết toán thì tiền phải thu tính theo quyết toán.</div>`, d ? 'Lưu' : 'Thêm khoản', async f => {
       const vat = docVat(f.vat.value);
       const cot = { so_hd: f.so.value.trim() || null, hang_muc: f.nd.value.trim() || null, ngay_bat_dau: f.ngay.value || null, gia_tri_truoc_vat: layTien(f.hd), gia_tri_qt: layTien(f.qt), vat };
+      if (!d || f.lk.value !== nhanKhoan({ ...d, so_hd: cot.so_hd, hang_muc: cot.hang_muc }).loai) cot.loai = f.lk.value;
       // chi ghi lai gia khi co sua, de khong mat phan le lay tu Excel; doi gia thi bo tien VAT go thang
       const n = v => v == null ? null : Math.round(v);
       let doi = !d;
@@ -1550,17 +1622,21 @@ function hopKhoan(c, d) {
 }
 
 // t: dot dang co. tiep: dot moi thu thieu, ghi lan thu ke tiep thanh dong rieng de giu ngay thu cu
-function hopThu(dh, t0, thu, tiep) {
+function hopThu(dh, t0, thu, tiep, { khoan, tt = [] } = {}) {
   const t = tiep ? { ma_dh: t0.ma_dh, noi_dung: (t0.noi_dung || (t0.dot ? 'Đợt ' + t0.dot : 'Đợt thu')).replace(/ \(thu tiếp\)$/, '') + ' (thu tiếp)', phai_thu: Number(t0.phai_thu) - Number(t0.da_thu), han_thu: t0.han_thu, hinh_thuc: t0.hinh_thuc } : t0;
-  const macDinh = t ? t.ma_dh : (dh.find(d => Number(d.con_phai_thu) > 0) || dh[0]).ma_dh;
+  // nhieu khoan ma chua biet thu cua khoan nao: bat chon, khong tu lay khoan dau
+  const macDinh = t ? t.ma_dh : khoan ? khoan.ma_dh : dh.length === 1 ? dh[0].ma_dh : '';
+  const conCua = d => d.con_phai_thu == null ? 'chưa có giá' : Number(d.con_phai_thu) > 0 ? 'còn ' + tien(Math.round(d.con_phai_thu)) : 'đã thu đủ';
   const p = hop(tiep ? 'Ghi thu tiếp phần còn thiếu' : t ? (thu ? 'Ghi tiền đã thu' : 'Sửa đợt thu') : thu ? 'Ghi tiền đã thu' : 'Hẹn đợt thu', `
-    <div class="hang"><label>Khoản<select name="dh">${dh.map(d => `<option value="${esc(d.ma_dh)}" ${d.ma_dh === macDinh ? 'selected' : ''}>${esc(tenKhoan(d))}${d.so_hd && d.hang_muc ? ' · ' + esc(d.hang_muc) : ''}</option>`).join('')}</select></label>
-      <label>Đợt<input name="nd" value="${esc(t?.noi_dung || '')}" placeholder="vd: Đợt 1, tạm ứng"></label></div>
+    <label>Thu của hợp đồng / báo giá nào<select name="dh">${macDinh ? '' : '<option value="">Chọn hợp đồng hoặc báo giá…</option>'}${dh.map(d => `<option value="${esc(d.ma_dh)}" ${d.ma_dh === macDinh ? 'selected' : ''}>${esc(tenKhoan(d))} · ${conCua(d)}</option>`).join('')}</select></label>
+    <div class="trong" id="conLai" style="font-size:13px"></div>
+    <label>Đợt<input name="nd" value="${esc(t?.noi_dung || '')}" placeholder="vd: Đợt 1, tạm ứng"></label>
     <div class="hang"><label>Phải thu${oTien('phai', t?.phai_thu)}</label><label>Hạn thu<input name="han" type="date" value="${esc(t?.han_thu || '')}"></label></div>
     <div class="hang"><label>Đã thu${oTien('da', t?.da_thu ?? (thu ? t?.phai_thu : null), thu ? 'số tiền thực nhận' : 'bỏ trống nếu chưa thu')}</label><label>Ngày thu<input name="ngay" type="date" value="${esc(t?.ngay_thu || (thu ? homNay() : ''))}"></label></div>
-    <div class="hang"><label>Hình thức<select name="ht">${['Chuyển khoản', 'Tiền mặt'].map(x => `<option ${t?.hinh_thuc === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label><label>Ghi chú<input name="gc" value="${esc(t?.ghi_chu || '')}"></label></div>
-    <div class="trong" id="conLai" style="font-size:13px"></div>`, 'Lưu', async f => {
+    <div id="dienNhanh" style="display:flex;gap:6px;flex-wrap:wrap"></div>
+    <div class="hang"><label>Hình thức<select name="ht">${['Chuyển khoản', 'Tiền mặt'].map(x => `<option ${t?.hinh_thuc === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label><label>Ghi chú<input name="gc" value="${esc(t?.ghi_chu || '')}"></label></div>`, 'Lưu', async f => {
       const da = layTien(f.da) || null, phai = layTien(f.phai) || null;
+      if (!f.dh.value) { f.dh.focus(); throw new Error('Chọn tiền này thu của hợp đồng hoặc báo giá nào.'); }
       if (thu && !da) throw new Error('Nhập số tiền đã thu.');
       if (!da && !phai) throw new Error('Nhập số phải thu hoặc số đã thu.');
       const cot = { ma_dh: f.dh.value, noi_dung: f.nd.value.trim() || null, phai_thu: phai, han_thu: f.han.value || null, da_thu: da, ngay_thu: da ? f.ngay.value || null : null, hinh_thuc: da ? f.ht.value : null, ghi_chu: f.gc.value.trim() || null };
@@ -1574,7 +1650,25 @@ function hopThu(dh, t0, thu, tiep) {
       } else if (t) await api.suaThu(t.id, cot); else await api.themThu(cot);
       thongBao(da ? 'Đã ghi thu ' + tien(da) + ' đ.' : 'Đã hẹn đợt thu ' + tien(phai) + ' đ.');
     });
-  const f = $('form', p), xem = () => { const d = dh.find(x => x.ma_dh === f.dh.value); $('#conLai', p).textContent = d && d.con_phai_thu != null ? `Khoản này còn phải thu ${tien(d.con_phai_thu)} đ.` : ''; };
+  const f = $('form', p);
+  // so con lai cua khoan (bo phan da thu cua chinh dot dang sua) va phan chua hen vao dot nao
+  const conLai = () => {
+    const d = dh.find(x => x.ma_dh === f.dh.value); if (!d || d.con_phai_thu == null) return null;
+    const cua = t0 && t0.ma_dh === d.ma_dh, het = Math.max(0, Math.round(Number(d.con_phai_thu) + (cua && !tiep ? Number(t0.da_thu) || 0 : 0)));
+    const daHen = tt.filter(x => x.ma_dh === d.ma_dh && !(cua && x.id === t0.id)).reduce((s, x) => s + Math.max(0, (Number(x.phai_thu) || 0) - (Number(x.da_thu) || 0)), 0);
+    return { het, chuaHen: Math.max(0, Math.round(het - daHen)) };
+  };
+  const dien = (o, so) => { f[o].value = tien(so); f[o].dispatchEvent(new Event('input', { bubbles: true })); if (o === 'da' && !f.ngay.value) f.ngay.value = homNay(); f[o].focus(); };
+  const xem = () => {
+    const d = dh.find(x => x.ma_dh === f.dh.value), c = conLai(), phai = layTien(f.phai) || 0, ds = [];
+    $('#conLai', p).textContent = !d ? '' : !c ? 'Khoản này chưa có giá nên chưa tính được số còn lại.' : c.het ? `Còn phải thu ${tien(c.het)} đ${t && !tiep && t.da_thu ? ', tính cả số của đợt này' : ''}.` : 'Khoản này đã thu đủ.';
+    if (phai > 0 && (!c || phai !== c.het)) ds.push(['da', phai, 'Thu đủ đợt này']);
+    if (c && c.het) ds.push(['da', c.het, 'Thu hết số còn lại']);
+    if (!thu && c && c.chuaHen && c.chuaHen !== phai) ds.push(['phai', c.chuaHen, 'Hẹn phần còn lại']);
+    $('#dienNhanh', p).innerHTML = ds.map(([o, so, chu]) => `<button type="button" class="nut vien nho" data-o="${o}" data-so="${so}">${chu}: ${tien(so)}</button>`).join('');
+  };
+  $('#dienNhanh', p).onclick = e => { const b = e.target.closest('button'); if (b) dien(b.dataset.o, Number(b.dataset.so)); };
+  f.phai.addEventListener('input', xem);
   f.dh.onchange = xem; xem();
   if (t && !tiep) nutXoa(p, 'Xoá đợt này', `Sẽ xoá hẳn đợt thu này${t.da_thu ? ` và số đã thu ${tien(t.da_thu)} đ` : ''}. Không lấy lại được.`, async () => { await api.xoaThu(t.id); thongBao('Đã xoá đợt thu.'); });
 }
@@ -1618,7 +1712,8 @@ async function hopExcel(c, dh, d, file, r) {
     <div><b>${esc(file.name)}</b></div>
     <div class="hang"><label>Trang trong file<select name="trang">${r.ds.map((x, i) => `<option value="${i}" ${x === k ? 'selected' : ''}>${esc(x.trang)}${x.an ? ' (trang ẩn)' : ''} · ${x.mon.length} món</option>`).join('')}</select></label>
       <label>Lưu vào khoản<select name="dh">${dh.map(x => `<option value="${esc(x.ma_dh)}" ${d && x.ma_dh === d.ma_dh ? 'selected' : ''}>${esc(tenKhoan(x))}</option>`).join('')}<option value="" ${d ? '' : 'selected'}>+ Khoản mới</option></select></label></div>
-    <div class="hang" id="khMoi"><label>Số hợp đồng / báo giá<input name="so"></label><label>Nội dung<input name="nd" placeholder="vd: Bếp, phát sinh…"></label></div>
+    <div class="hang" id="khMoi"><label>Số hợp đồng / báo giá<input name="so"></label><label>Loại<select name="lk"><option value="bao_gia">Báo giá</option><option value="hop_dong">Hợp đồng</option><option value="phat_sinh">Phát sinh</option></select></label></div>
+    <div id="khMoi2"><label>Nội dung<input name="nd" placeholder="vd: Bếp, phát sinh…"></label></div>
     <div class="hang"><label>Đây là giá trị<select name="loai"><option value="hop_dong">Hợp đồng / báo giá</option><option value="quyet_toan">Quyết toán</option></select></label>
       <label>Số tiền trong file ghi theo<select name="dv"><option value="1">đồng</option><option value="1000">nghìn đồng</option></select></label></div>
     <div class="hang"><label>Giá trị trước VAT sẽ lưu<input name="gt" class="otien" inputmode="numeric"></label><label>VAT %<input name="vat" inputmode="decimal" placeholder="bỏ trống nếu không có"></label></div>
@@ -1632,7 +1727,7 @@ async function hopExcel(c, dh, d, file, r) {
         ...(k.coQT ? { so_luong_hd: x.so_luong_hd, don_gia_hd: nhan(x.don_gia_hd), thanh_tien_hd: nhan(x.thanh_tien_hd) } : {}) }));
       let ma = f.dh.value, moi = false;
       if (!ma) {
-        const x = await api.luuKhoan(null, { ma_ct: c.ma, khach_hang: c.khach_hang || null, so_hd: f.so.value.trim() || null, hang_muc: f.nd.value.trim() || file.name.replace(/\.[^.]+$/, ''), ngay_bat_dau: null });
+        const x = await api.luuKhoan(null, { ma_ct: c.ma, khach_hang: c.khach_hang || null, so_hd: f.so.value.trim() || null, hang_muc: f.nd.value.trim() || file.name.replace(/\.[^.]+$/, ''), ngay_bat_dau: null, loai: f.lk.value });
         ma = x[0].ma_dh; moi = true;
       }
       const cu = dh.find(x => x.ma_dh === ma);
@@ -1650,7 +1745,7 @@ async function hopExcel(c, dh, d, file, r) {
   const canXem = () => { const he = Number(f.dv.value); return !k.khop || Math.abs((layTien(f.gt) || 0) - k.khop.v * he) > 1000; };
   const xem = () => {
     const he = Number(f.dv.value), gt = layTien(f.gt) || 0, vat = Number(f.vat.value.replace(',', '.')) || 0, cu = dh.find(x => x.ma_dh === f.dh.value), lech = k.mon.filter(x => x.lech), qt = f.loai.value === 'quyet_toan';
-    $('#khMoi', p).style.display = f.dh.value ? 'none' : '';
+    $('#khMoi', p).style.display = $('#khMoi2', p).style.display = f.dh.value ? 'none' : '';
     const cuGT = cu && (qt ? cu.gia_tri_qt : cu.gia_tri_truoc_vat), t = v => tien(Math.round(v * he));
     $('#xemKQ', p).innerHTML = `<div class="kq ${canXem() ? 'kq-xem' : 'kq-ok'}">${k.khop ? (canXem() ? `<b>Số sẽ lưu khác tổng trong file</b> (${t(k.khop.v)}).` : `<b>Khớp tổng.</b> ${k.mon.length} món cộng lại ${t(k.cong)}, bằng tổng trong file.`)
       : k.tongFile ? `<b>Chưa khớp.</b> ${k.mon.length} món cộng lại ${t(k.cong)}, nhưng dòng “${esc(k.tongFile.ten)}” (dòng ${k.tongFile.dong}) ghi ${t(k.tongFile.v)}. Xem lại rồi sửa ô giá trị nếu cần.`
@@ -1966,10 +2061,10 @@ function veHuongDan() {
     <li><b>Xem danh mục:</b> trang DANH MỤC. Bấm các nút tròn (Đang mở, Đang làm, Báo giá…) để lọc, gõ vào ô tìm để tìm theo mã, tên, khách hàng. Công trình đã xong gom theo năm ở cuối, bấm dòng năm để mở.</li>
     <li><b>Tạo công trình mới:</b> bấm "Tạo công trình mới", điền tên, đối tác, trạng thái. App tự cấp mã và máy đang bật app thư mục sẽ tạo thư mục hồ sơ cùng các thư mục con.</li>
     <li><b>Chuyển trạng thái, sửa tên, bổ sung thư mục:</b> bấm chọn 1 dòng rồi bấm nút tương ứng, hoặc bấm ngay trong CHI TIẾT. Thư mục được chuyển hoặc đổi tên tự động. Nếu có file đang mở, app báo lỗi và giữ nguyên; đóng file rồi bấm Thử lại ở trang CHI TIẾT.</li>
-    <li><b>Mở hồ sơ:</b> trên máy tính đã cài app thư mục, bấm "Mở hồ sơ" để mở thư mục. Trên điện thoại, bấm sẽ chép đường dẫn.</li>
+    <li><b>Mở hồ sơ:</b> trên máy tính đã cài app thư mục, bấm "Mở hồ sơ" để mở thư mục. Trên điện thoại, bấm sẽ chép đường dẫn. Trong CHI TIẾT có thêm tên từng thư mục con để mở thẳng, và nút "Lấy từ Excel" chỉ hiện file nằm trong thư mục của dự án đó (lần đầu trên mỗi máy phải chỉ cho app thư mục Attachments).</li>
     <li><b>Xuất Excel:</b> ở DANH MỤC bấm <b>Xuất Excel</b> rồi chọn các công trình đang lọc hoặc cả danh mục để tải về máy (file vào thư mục Downloads). Tài khoản quản lý có thêm cột tiền và 2 trang KHOAN, THU TIEN; tài khoản khác không có tiền. File chỉ để xem và cất phòng hờ, muốn sửa thì sửa trên web.</li>
-    <li><b>Tiền (chỉ quản lý):</b> vào CHI TIẾT công trình. Kéo file báo giá, phụ lục hoặc quyết toán (.xlsx) thả vào phần "Hợp đồng và báo giá", xem lại rồi bấm Lưu: app lấy giá trị và từng món. Có quyết toán thì tiền phải thu tính theo quyết toán. DANH MỤC tách riêng Tổng tiền đơn hàng, VAT và Tổng cộng. "Hẹn đợt thu" để ghi hạn, "Ghi tiền đã thu" khi nhận tiền. Đợt mới thu một phần thì bấm "Ghi thu tiếp", phần còn thiếu thành một dòng riêng. Tài khoản máy nội bộ xem được tiền nhưng không sửa được; tài khoản khác không thấy tiền.</li>
-    <li><b>Tính giá (chỉ quản lý):</b> bấm nút "Tính giá" ở dòng công trình để mở file bảng tính giá của đối tác đó trong Excel. App chép sẵn mã công trình, chỉ việc dán vào cột Mã dự án. Đối tác chưa có file thì nút mờ. Máy phải cài app thư mục.</li>
+    <li><b>Tiền (chỉ quản lý):</b> vào CHI TIẾT công trình. Kéo file báo giá, phụ lục hoặc quyết toán (.xlsx) thả vào phần "Hợp đồng và báo giá", xem lại rồi bấm Lưu: app lấy giá trị và từng món. Có quyết toán thì tiền phải thu tính theo quyết toán. DANH MỤC tách riêng Tổng tiền đơn hàng, VAT và Tổng cộng. "Hẹn đợt thu" để ghi hạn, "Ghi tiền đã thu" khi nhận tiền. Công trình có nhiều hợp đồng, báo giá thì bấm "Ghi thu" ngay ở dòng của khoản đó, hoặc chọn khoản trong bảng ghi thu. Nút "Thu hết số còn lại" điền sẵn số tiền, khỏi gõ. Đợt mới thu một phần thì bấm "Ghi thu tiếp", phần còn thiếu thành một dòng riêng. Tài khoản máy nội bộ xem được tiền nhưng không sửa được; tài khoản khác không thấy tiền.</li>
+    <li><b>Tính giá (chỉ quản lý):</b> bấm nút "Tính giá" ở dòng công trình trong DANH MỤC để mở file bảng tính giá của đối tác đó trong Excel. App chép sẵn mã công trình, chỉ việc dán vào cột Mã dự án. Đối tác chưa có file thì nút mờ. Máy phải cài app thư mục.</li>
     <li><b>Bảng giá (chỉ quản lý):</b> trang BẢNG GIÁ so đơn giá đã báo giữa các đối tác. Sửa file Excel xong thì bấm "Nạp từ Excel" để web có giá mới. Công trình đã có món trong bảng giá thì trong CHI TIẾT có nút lấy các món đó làm giá trị báo giá.</li>
     <li><b>Lấy tiền dự án đã chốt (chỉ quản lý):</b> trong bảng tính giá mẫu gọn, trang DỰ ÁN đổi Tình trạng thành Đã chốt, ghi Giá đã chốt và VAT %, lưu file. Vào BẢNG GIÁ bấm "Nạp từ Excel", web hiện các dự án đó, bấm "Đúng" thì ghi tiền hàng, VAT, tổng cộng vào DANH MỤC. Công trình đã có tiền thì web chỉ báo khớp hay lệch, không cộng thêm.</li>
     <li><b>Xếp công nợ (chỉ quản lý):</b> trang XẾP CÔNG NỢ hiện từng dòng của bảng theo dõi tay. Bấm gợi ý nếu đúng, hoặc kéo dòng thả sang công trình bên phải. Chưa xếp thì chưa tính vào công trình nào. Xếp nhầm thì vào "Đã xếp" bấm Hoàn tác.</li>
